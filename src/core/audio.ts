@@ -9,7 +9,7 @@ const DEF: Record<string, [string[], number, number?, number?]> = {
   powerup: [['powerup'], 0.7, 1.2, 1], powerdown: [['powerdown'], 0.6, 1, 1], denied: [['denied'], 0.4, 0.4, 1], blip: [['blip'], 0.4, 0.2, 2], tick: [['tick'], 0.3, 0.2, 2], radio: [['radio'], 0.35, 0.6, 1], scan: [['scan'], 0.4, 0.9, 1], alert: [['alert'], 0.45, 0.8, 1],
   equip: [['equip'], 0.8, 0.5, 2], latch: [['latch'], 0.6, 0.3, 2], upgrade: [['upgrade'], 0.8, 0.6, 1], click: [['click'], 0.5, 0.2, 2], shutter: [['shutter'], 0.5, 0.3, 1], victory: [['victory'], 0.9, 2.7, 1], title: [['title'], 0.8, 4.4, 1], charge: [['charge'], 0.5, 1.4, 2],
 };
-const LOOPS = ['thruster', 'wind', 'rain', 'hum'];
+const LOOPS = ['thruster', 'wind', 'hum'];
 
 export class AudioSys {
   private ctx: AudioContext | null = null; private master!: GainNode; private sfxG!: GainNode; private musG!: GainNode; private low!: BiquadFilterNode;

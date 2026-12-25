@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
+import { dayHDR } from './tex';
 import { Post, defaultGrade, type Grade } from './post';
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
@@ -9,9 +10,8 @@ export const QUALITY: Record<Quality, { name: string; scale: number; msaa: numbe
   high: { name: '精緻', scale: 1.4, msaa: 4, shadow: 2048, mips: 6, fx: 1, lights: 4, props: 1 },
   ultra: { name: '極致', scale: 2, msaa: 4, shadow: 4096, mips: 6, fx: 1.3, lights: 4, props: 1 },
 };
-export type EnvName = 'night' | 'sunset' | 'dawn' | 'studio' | 'warehouse';
-const HDR: Record<EnvName, () => Promise<{ default: string }>> = {
-  night: () => import('@pmndrs/assets/hdri/night.exr.js'), sunset: () => import('@pmndrs/assets/hdri/sunset.exr.js'), dawn: () => import('@pmndrs/assets/hdri/dawn.exr.js'),
+export type EnvName = 'day' | 'studio' | 'warehouse';
+const HDR: Record<Exclude<EnvName, 'day'>, () => Promise<{ default: string }>> = {
   studio: () => import('@pmndrs/assets/hdri/studio.exr.js'), warehouse: () => import('@pmndrs/assets/hdri/warehouse.exr.js'),
 };
 
@@ -43,11 +43,14 @@ export class Stage {
     if (this.slow > 45 && this.dyn > 0.55) { this.dyn *= 0.87; this.slow = 0; this.resize(); }
     if (this.fast > 900 && this.dyn < 1) { this.dyn = Math.min(1, this.dyn * 1.1); this.fast = 0; this.resize(); }
   }
-  async env(name: EnvName) {
-    const hit = this.envs.get(name); if (hit) return hit;
+  private async exr(name: Exclude<EnvName, 'day'>) {
     const uri = (await HDR[name]()).default, bin = atob(uri.slice(uri.indexOf(',') + 1)), buf = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-    const d = new EXRLoader().parse(buf.buffer) as unknown as { data: Uint16Array; width: number; height: number; format: THREE.PixelFormat; type: THREE.TextureDataType };
+    return new EXRLoader().parse(buf.buffer) as unknown as { data: Uint16Array; width: number; height: number; format: THREE.PixelFormat; type: THREE.TextureDataType };
+  }
+  async env(name: EnvName) {
+    const hit = this.envs.get(name); if (hit) return hit;
+    const d = name === 'day' ? await dayHDR() : await this.exr(name);
     const t = new THREE.DataTexture(d.data, d.width, d.height, d.format, d.type);
     t.mapping = THREE.EquirectangularReflectionMapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
     const e = this.pm.fromEquirectangular(t).texture; t.dispose(); this.envs.set(name, e); return e;

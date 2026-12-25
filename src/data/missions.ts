@@ -8,8 +8,8 @@ export interface Mission {
   time?: number; ally?: boolean; credits: number; alloy: number; chips: number; exp: number;
 }
 export const CHAPTERS = [
-  { name: '第一章　雨中的零號', en: 'ZERO IN THE RAIN', theme: 'city' as Theme }, { name: '第二章　赤砂追獵', en: 'CRIMSON HUNT', theme: 'desert' as Theme },
-  { name: '第三章　白夜防線', en: 'WHITE NIGHT LINE', theme: 'snow' as Theme }, { name: '第四章　天穹之上', en: 'ABOVE THE FIRMAMENT', theme: 'orbit' as Theme },
+  { name: '第一章　晴空下的零號', en: 'ZERO IN THE SUN', theme: 'city' as Theme }, { name: '第二章　赤砂追獵', en: 'CRIMSON HUNT', theme: 'desert' as Theme },
+  { name: '第三章　雪原防線', en: 'SNOWFIELD LINE', theme: 'snow' as Theme }, { name: '第四章　天穹之上', en: 'ABOVE THE FIRMAMENT', theme: 'orbit' as Theme },
 ];
 const R = '芮娜', K = '凱因', S = '賽拉芙', L = '莉雅', O = '奧丁指揮部';
 const M = (m: Mission) => m;
@@ -17,7 +17,7 @@ export const MISSIONS: Mission[] = [
   M({ id: 'm1', ch: 0, n: 1, title: '甦醒', en: 'AWAKENING', theme: 'city', seed: 3, obj: 'annihilate', power: 1, goal: '殲滅所有敵機', brief: '新淵市的地下機庫被奧丁重工發現。啟動封存十七年的零號機，突破包圍。', waves: [{ drone: 3 }, { grunt: 2, drone: 2 }, { grunt: 3 }],
     intro: [{ who: R, t: '神經連結完成。聽得見嗎，零號？我是你的管制員芮娜。' }, { who: R, t: '奧丁的部隊已經封鎖街區。先用那些無人機熱熱身吧。' }], mid: [{ who: O, t: '那台機體……不可能，零號應該已經被銷毀了！' }, { who: R, t: '姿態條打滿就能讓敵機失衡，趁機用光束刀追擊！' }], outro: [{ who: R, t: '清空了。看來沉睡十七年，你的反應一點也沒生鏽。' }], credits: 4200, alloy: 12, chips: 0, exp: 120 }),
   M({ id: 'm2', ch: 0, n: 2, title: '斷電行動', en: 'BLACKOUT', theme: 'city', seed: 8, obj: 'destroy', power: 1.25, goal: '摧毀 3 座能源反應爐', brief: '摧毀供應奧丁封鎖線的反應爐，讓整座城市的砲塔停擺。', waves: [{ reactor: 3, turret: 3, grunt: 2 }, { drone: 4, raider: 1 }, { raider: 2, grunt: 1 }],
-    intro: [{ who: R, t: '三座反應爐的位置已標記。它們爆炸時離遠一點。' }], mid: [{ who: R, t: '注意，突擊機接近！牠們喜歡近身，用瞬衝在刀落下的瞬間閃開。' }], outro: [{ who: R, t: '全城熄燈。……這才是我記憶中的新淵夜景。' }], credits: 5600, alloy: 16, chips: 1, exp: 170 }),
+    intro: [{ who: R, t: '三座反應爐的位置已標記。它們爆炸時離遠一點。' }], mid: [{ who: R, t: '注意，突擊機接近！牠們喜歡近身，用瞬衝在刀落下的瞬間閃開。' }], outro: [{ who: R, t: '封鎖線停擺了。……好久沒看到這麼安靜的新淵藍天。' }], credits: 5600, alloy: 16, chips: 1, exp: 170 }),
   M({ id: 'm3', ch: 0, n: 3, title: '絡新婦', en: 'JOROGUMO', theme: 'city', seed: 14, obj: 'boss', power: 1.45, goal: '擊破六足要塞「絡新婦」', brief: '奧丁投入了攻城用的六足要塞。牠的主砲足以一擊貫穿整條街。', waves: [{ grunt: 2 }, { b_spider: 1 }],
     intro: [{ who: R, t: '地面在震動……有很大的東西過來了。' }], mid: [{ who: R, t: '六足要塞絡新婦！震波來時跳起來，紅色光圈一定要離開！' }], outro: [{ who: R, t: '難以置信，你一個人拆了一座要塞。我們離開這裡，往南方沙漠走。' }], credits: 9800, alloy: 28, chips: 3, exp: 320 }),
   M({ id: 'm4', ch: 1, n: 1, title: '焚風', en: 'FOEHN', theme: 'desert', seed: 5, obj: 'annihilate', power: 1.75, goal: '殲滅追擊部隊', brief: '穿越赤砂遺跡時遭遇傭兵伏擊。這片沙漠埋著墜落的軌道環。', waves: [{ raider: 2, drone: 3 }, { tank: 3, grunt: 2 }, { heavy: 1, raider: 2 }],
@@ -26,7 +26,7 @@ export const MISSIONS: Mission[] = [
     intro: [{ who: L, t: '這裡是反抗軍的莉雅。拜託了，給我兩分鐘！' }, { who: R, t: '敵人會優先攻擊反應爐，別讓牠們靠近。' }], mid: [{ who: L, t: '下載過半！我這邊也會開火支援！' }], outro: [{ who: L, t: '拿到了！天穹環的入口在極北的奧丁基地。' }], credits: 9600, alloy: 28, chips: 3, exp: 340 }),
   M({ id: 'm6', ch: 1, n: 3, title: '修羅', en: 'ASURA', theme: 'desert', seed: 31, obj: 'boss', power: 2.2, goal: '擊敗傭兵王牌凱因', brief: '傭兵團的王牌凱因要求一對一決鬥。他的紅色夜叉從未落敗。', waves: [{ b_kain: 1 }],
     intro: [{ who: K, t: '終於見面了，零號。十七年前是你救了我的命，今天我來還你一場好戰。' }], mid: [{ who: K, t: '哈哈哈！就是這個！讓爐心燒起來吧！' }], outro: [{ who: K, t: '……漂亮的一刀。往北走吧，零號，賽拉芙在天上等你。' }], credits: 14500, alloy: 42, chips: 6, exp: 520 }),
-  M({ id: 'm7', ch: 2, n: 1, title: '白夜潛入', en: 'WHITE NIGHT', theme: 'snow', seed: 4, obj: 'annihilate', power: 2.6, goal: '突破外圍防線', brief: '極北的奧丁基地被狙擊手與飛彈陣地層層包圍。善用冰柱作掩體。', waves: [{ sniper: 2, drone: 4 }, { missiler: 2, grunt: 2 }, { sniper: 2, raider: 3 }, { heavy: 1, missiler: 2 }],
+  M({ id: 'm7', ch: 2, n: 1, title: '雪原突入', en: 'WHITEOUT', theme: 'snow', seed: 4, obj: 'annihilate', power: 2.6, goal: '突破外圍防線', brief: '極北的奧丁基地被狙擊手與飛彈陣地層層包圍。善用冰柱作掩體。', waves: [{ sniper: 2, drone: 4 }, { missiler: 2, grunt: 2 }, { sniper: 2, raider: 3 }, { heavy: 1, missiler: 2 }],
     intro: [{ who: R, t: '紅色瞄準線代表狙擊機正在鎖定你，看見就瞬衝。' }], outro: [{ who: R, t: '外圍清空。反應爐就在前面。' }], credits: 12500, alloy: 36, chips: 4, exp: 440 }),
   M({ id: 'm8', ch: 2, n: 2, title: '冰下之火', en: 'FIRE UNDER ICE', theme: 'snow', seed: 17, obj: 'destroy', power: 2.9, goal: '摧毀 4 座能源反應爐', ally: true, brief: '四座反應爐供應著「泰坦」的啟動能量。在它甦醒前全部摧毀。', waves: [{ reactor: 4, turret: 5, missiler: 1 }, { grunt: 3, sniper: 1 }, { heavy: 1, raider: 2 }, { elite: 1 }],
     intro: [{ who: L, t: '我從西側牽制，反應爐交給你！' }], mid: [{ who: R, t: '是近衛機！奧丁的精銳，小心牠的光刃。' }], outro: [{ who: R, t: '能量讀數……還在上升？糟了，泰坦已經啟動！' }], credits: 14200, alloy: 40, chips: 5, exp: 520 }),

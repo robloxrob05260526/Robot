@@ -43,7 +43,7 @@ async function start(o: Sortie) {
 let last = performance.now(), frames = 0;
 function loop(now: number) {
   requestAnimationFrame(loop); const ms = now - last; last = now; const dt = Math.min(0.1, ms / 1000); if (document.hidden) return; frames++;
-  if (battle && scene) { const a = input.read(save.set.sens, save.set.invert, dt); if (a.pause) pause(); if (!battle.paused) { if (frames > 60) stage.adapt(ms); battle.update(dt, a); if (battle && !over) hud.update(dt, stage.cam); } if (battle && scene) stage.render(scene, now / 1000); }
+  if (battle && scene) { const a = input.read(save.set.sens, save.set.invert, dt); if (a.pause) pause(); if (!battle.paused) { if (frames > 60) stage.adapt(ms); battle.update(dt, a); if (battle && !over) hud.update(dt, stage.cam); } if (battle && scene) stage.render(scene, now / 1000); if (over) app.thumbs.tick(); }
   else if (!loading) { hangar.update(dt); stage.render(hangar.scene, now / 1000); app.thumbs.tick(); }
 }
 async function main() {

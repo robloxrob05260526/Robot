@@ -35,7 +35,7 @@ export const encode = (s: Save) => 'SF1.' + btoa(unescape(encodeURIComponent(JSO
 export function decode(t: string): Save | null { try { const c = t.trim(); return c.startsWith('SF1.') ? sanitize(JSON.parse(decodeURIComponent(escape(atob(c.slice(4)))))) : null; } catch { return null; } }
 
 // ── 儲存層：本機為主；在 claude.ai 上另以私人資料庫跨裝置備份 ──
-interface CloudDoc { get(): Promise<{ exists: boolean; data(): Record<string, unknown> }>; set(v: Record<string, unknown>): Promise<unknown> }
+interface CloudDoc { get(): Promise<{ exists: boolean; data(): Record<string, unknown>; metadata?: { fromCache?: boolean } }>; set(v: Record<string, unknown>): Promise<unknown> }
 let cloud: CloudDoc | null = null, timer = 0, busy = false, dirty = false;
 export function load(): Save { try { const t = localStorage.getItem(KEY); if (t) { const s = sanitize(JSON.parse(t)); if (s) return s; } } catch { /* 無法使用本機儲存時改用新存檔 */ } return newSave(); }
 export function store(s: Save) {
@@ -48,7 +48,7 @@ export async function connectCloud(local: () => Save): Promise<Save | null> {
   const c = (window as unknown as { claude?: { use?(n: string): Promise<unknown> } }).claude; if (!c?.use) return null;
   try {
     const [db, user] = (await Promise.all([c.use('db'), c.use('user')])) as [{ doc(p: string): CloudDoc } | null, { id(): Promise<string> } | null]; if (!db || !user) return null;
-    const id = await user.id(); if (!id) return null; const doc = db.doc(`data/users/${id}/save`), snap = await doc.get(); cloud = doc;
+    const id = await user.id(); if (!id) return null; const doc = db.doc(`data/users/${id}/save`), snap = await doc.get(); if (snap.metadata?.fromCache) return null; /* 離線快取可能較舊，避免覆蓋雲端 */ cloud = doc;
     const d = snap.exists ? snap.data() : null, s = d && typeof d.save === 'string' ? sanitize(JSON.parse(d.save)) : null;
     if (s && s.at > local().at) return s; if (local().at) store(local()); return null;
   } catch { return null; }

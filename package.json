@@ -10,6 +10,8 @@
     "preview": "vite preview --host",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "music": "python3 tools/make_music.py",
+    "assets": "python3 tools/fetch_assets.py",
+    "models": "node tools/make_tree.mjs && node tools/make_models.mjs",
     "textures": "python3 tools/make_textures.py",
     "fonts": "python3 tools/make_fonts.py"
   },
@@ -22,6 +24,7 @@
     "@fontsource/noto-sans-tc": "^5.3.2",
     "@types/node": "^22.20.8",
     "@types/three": "^0.180.0",
+    "meshoptimizer": "^1.3.0",
     "typescript": "5.9",
     "vite": "^7.3.8"
   }

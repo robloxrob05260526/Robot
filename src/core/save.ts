@@ -76,4 +76,4 @@ export function rollItem(s: Save, tier: number, luck: number, r = Math.random): 
   return { uid: s.next++, id: p.id, lv: 0, rar, aff: rollAffixes(rar, r), isNew: true };
 }
 export const buyPrice = (i: Item) => Math.round((Math.max(4800, PART[i.id]!.price) * RARITY[i.rar].mul * (1 + (i.rar - PART[i.id]!.rarity) * 0.45)) / 100) * 100;
-export function refreshShop(s: Save, day: string, tier: number) { if (s.shop.day === day && s.shop.items.length) return false; s.shop = { day, sold: [], items: Array.from({ length: 6 }, () => rollItem(s, Math.max(1, tier), 1)) }; return true; }
+export function refreshShop(s: Save, day: string, tier: number) { if (s.shop.day === day && s.shop.items.length) return false; const items: Item[] = []; for (let g = 0; items.length < 6 && g < 60; g++) { const i = rollItem(s, Math.max(1, tier), 1); if (PART[i.id]!.tier > 0 && !items.some((x) => x.id === i.id)) items.push({ ...i, isNew: false }); } s.shop = { day, sold: [], items }; return true; }

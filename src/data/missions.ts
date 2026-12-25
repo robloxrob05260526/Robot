@@ -1,4 +1,4 @@
-import type { Theme } from '../game/arena';
+import type { Theme } from '../game/arena.ts';
 
 export type Objective = 'annihilate' | 'destroy' | 'defend' | 'boss' | 'duel' | 'endless';
 export interface Line { who: string; t: string }

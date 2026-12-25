@@ -233,6 +233,6 @@ export class Spider extends Machine {
   }
 }
 export function mechFromDef(d: EnemyDef, hp: number, dmg: number, team: 0 | 1): Mech {
-  const b = d.speed, m = new Mech(team, d.spec!, { ap: hp, def: { kin: d.def[0], eng: d.def[1], exp: d.def[2] }, stability: d.stag, walk: b * 0.5, boost: b, dash: b * 2, dashEn: 26, lift: 20, enCap: 120, enRegen: 30, aim: 1, mods: { ...plainMods(), melee: 1 } }, { right: d.right ?? null, left: d.left ?? null, shoulder: d.shoulder ?? null }, d.scale ?? 1);
+  const b = d.speed, m = new Mech(team, d.spec!, { ap: hp, def: { kin: d.def[0], eng: d.def[1], exp: d.def[2] }, stability: d.stag, walk: b * 0.5, boost: b, dash: b * 2, dashEn: 26, lift: 20, enCap: 120, enRegen: 30, aim: 1, mods: { ...plainMods(), melee: 0.6 } }, { right: d.right ?? null, left: d.left ?? null, shoulder: d.shoulder ?? null }, d.scale ?? 1);
   m.name = d.name; m.en = d.en; m.boss = !!d.boss; m.ace = !!d.ace; m.score = d.score; m.dmg = dmg; m.def0 = d; m.phases = d.phases ?? 1; m.fly = !!d.fly; m.hover = d.fly ? 9 : 0; return m;
 }

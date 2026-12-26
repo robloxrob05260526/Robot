@@ -15,7 +15,7 @@ import { Ui, type App } from './ui/screens';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement, boot = document.getElementById('boot')!;
 let save: Save = load(), stage: Stage, hangar: Hangar, ui: Ui, hud: Hud, input: Input, battle: Battle | null = null, scene: THREE.Scene | null = null, cur: Sortie | null = null, loading = false, over = false, view: View = 'title';
-const REST: Actions = { mx: 0, my: 0, lx: 0, ly: 0, right: false, left: false, shoulder: false, dash: false, jump: false, od: false, lock: false, swap: false, pause: false };
+const REST: Actions = { mx: 0, my: 0, lx: 0, ly: 0, right: false, left: false, shoulder: false, dash: false, jump: false, od: false, lock: false, swap: false, pause: false, sk: [false, false, false] };
 
 /** 依版面決定機體要讓出多少空間給面板 */
 function layout() { const p = innerWidth / innerHeight < 0.9, w = innerWidth; if (view === 'title') hangar.frame(p ? 0 : 0.17, p ? 0.03 : 0); else if (view === 'hub') hangar.frame(p ? 0 : w > 900 ? -0.12 : -0.17, p ? -0.1 : 0.02); else hangar.frame(p ? 0 : -0.29, p ? -0.29 : 0); }
@@ -33,7 +33,7 @@ async function start(o: Sortie) {
   if (loading) return; loading = true; cur = o; ui.closeAll(); const cfg = makeCfg(save, o), done = ui.briefing(cfg.title, cfg.en, cfg.goal, o.kind === 'mission' ? MISSIONS.find((m) => m.id === o.id)!.brief : '', o.kind === 'mission' ? `m${MISSIONS.findIndex((m) => m.id === o.id) + 1}` : o.kind === 'arena' ? { city: 'm1', desert: 'm5', snow: 'm9', orbit: 'm10' }[cfg.theme] : { city: 'm3', desert: 'm4', snow: 'm7', orbit: 'm11' }[cfg.theme]), t0 = performance.now(); ui.hide(); const pics = (['right', 'left', 'shoulder'] as const).map((k) => app.thumbs.url(equipped(save, k).id)) as [string, string, string]; void audio.music(''); audio.play('scan'); await wait(420); drop(); hangar.leave(); over = false;
   try {
     const sc = new THREE.Scene(), b = await Battle.create(stage, sc, cfg, save.set, {
-      line: (l) => { hud.line(l); audio.play('radio', { v: 0.5 }); }, banner: (t, s, k) => hud.banner(t, s, k), toast: (t) => hud.toast(t), vibrate: (ms) => { if (save.set.vibrate) try { navigator.vibrate?.(ms); } catch { /* 不支援 */ } },
+      line: (l) => { hud.line(l); audio.play('radio', { v: 0.5 }); }, banner: (t, s, k) => hud.banner(t, s, k), toast: (t) => hud.toast(t), skill: (d) => hud.skill(d), vibrate: (ms) => { if (save.set.vibrate) try { navigator.vibrate?.(ms); } catch { /* 不支援 */ } },
       buff: (pick) => { b.paused = true; input.active = false; input.release(); ui.buff((id) => { b.paused = false; input.reset(); input.active = true; if (input.mode === 'key') input.grab(); pick(id); }); },
       end: (r) => { if (over) return; over = true; input.active = false; input.release(); const w = settle(save, o, r); store(save); hud.show(null); ui.result(o, r, w); void audio.music('hangar'); },
     });

@@ -25,7 +25,7 @@ export type StatKey = keyof Stats;
 export const STAT_NAME: Record<StatKey, string> = {
   ap: '裝甲值 AP', defK: '實彈防禦', defE: '能量防禦', defX: '爆炸防禦', stability: '姿態穩定', weight: '重量',
   speed: '步行速度', load: '承重上限', boost: '推進速度', dash: '瞬衝推力', dashEn: '瞬衝耗能', lift: '上升推力',
-  enCap: 'EN 容量', enRegen: 'EN 回充', lock: '鎖定距離', lockSpd: '鎖定速度', aim: '射擊穩定',
+  enCap: '電能容量', enRegen: '電能回充', lock: '鎖定距離', lockSpd: '鎖定速度', aim: '射擊穩定',
 };
 /** 數值越低越好的屬性 */
 export const LOWER_BETTER: Partial<Record<StatKey, true>> = { weight: true, dashEn: true };
@@ -60,7 +60,7 @@ export const SERIES: Record<Series, { name: string; en: string; two: string; fou
   azure: { name: '蒼隼', en: 'AZURE', two: '移動速度 +8%', four: '瞬衝耗能 −30%' },
   bastion: { name: '玄武', en: 'BASTION', two: 'AP +12%', four: '受到傷害 −12%' },
   yaksha: { name: '夜叉', en: 'YAKSHA', two: '近戰傷害 +20%', four: '爆擊率 +12%，擊破回復 AP 5%' },
-  seraph: { name: '熾天', en: 'SERAPH', two: 'EN 回充 +20%', four: '能量傷害 +18%，覺醒時間 +3 秒' },
+  seraph: { name: '熾天', en: 'SERAPH', two: '電能回充 +20%', four: '能量傷害 +18%，覺醒時間 +3 秒' },
 };
 
 export const PARTS: PartDef[] = [
@@ -130,7 +130,7 @@ export type AffixKey = 'ap' | 'dmg' | 'rate' | 'reload' | 'crit' | 'critDmg' | '
 export const AFFIX: Record<AffixKey, { name: string; min: number; max: number }> = {
   ap: { name: 'AP', min: 3, max: 8 }, dmg: { name: '武器傷害', min: 3, max: 8 }, rate: { name: '射速', min: 2, max: 6 },
   reload: { name: '裝填速度', min: 4, max: 10 }, crit: { name: '爆擊率', min: 2, max: 6 }, critDmg: { name: '爆擊傷害', min: 6, max: 16 },
-  def: { name: '全防禦', min: 3, max: 8 }, speed: { name: '移動速度', min: 2, max: 5 }, regen: { name: 'EN 回充', min: 4, max: 10 },
+  def: { name: '全防禦', min: 3, max: 8 }, speed: { name: '移動速度', min: 2, max: 5 }, regen: { name: '電能回充', min: 4, max: 10 },
   melee: { name: '近戰傷害', min: 5, max: 12 }, impact: { name: '衝擊力', min: 4, max: 12 }, od: { name: '覺醒充能', min: 5, max: 14 },
 };
 export interface Item { uid: number; id: string; lv: number; rar: Rarity; aff: [AffixKey, number][]; lock?: boolean; isNew?: boolean }

@@ -48,6 +48,6 @@ export interface Buff { id: string; name: string; desc: string }
 /** 無盡模式每三波可選的戰場強化 */
 export const BUFFS: Buff[] = [
   { id: 'dmg', name: '過載火力', desc: '所有武器傷害 +18%' }, { id: 'rate', name: '急速供彈', desc: '射速 +15%、裝填 +15%' }, { id: 'ap', name: '奈米修復', desc: '最大 AP +15% 並回復 40%' },
-  { id: 'regen', name: '爐心超頻', desc: 'EN 容量與回充 +25%' }, { id: 'melee', name: '高周波刃', desc: '近戰傷害 +35%' }, { id: 'crit', name: '弱點解析', desc: '爆擊率 +12%' },
+  { id: 'regen', name: '爐心超頻', desc: '電能容量與回充 +25%' }, { id: 'melee', name: '高周波刃', desc: '近戰傷害 +35%' }, { id: 'crit', name: '弱點解析', desc: '爆擊率 +12%' },
   { id: 'speed', name: '向量噴射', desc: '移動速度 +12%' }, { id: 'def', name: '相位裝甲', desc: '受到傷害 −14%' }, { id: 'od', name: '覺醒共鳴', desc: '覺醒充能 +40%' }, { id: 'leech', name: '能量虹吸', desc: '擊破敵機回復 5% AP' },
 ];

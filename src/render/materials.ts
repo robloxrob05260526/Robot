@@ -16,7 +16,7 @@ export function mechMaterial(u: MechUniforms, wear = 1) {
   const t = panelTextures();
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true, map: t.map, normalMap: t.normal, roughnessMap: t.rough,
-    metalness: 1, roughness: 1, normalScale: new THREE.Vector2(0.8, 0.8), envMapIntensity: 1.25,
+    metalness: 1, roughness: 1, normalScale: new THREE.Vector2(1.1, 1.1), envMapIntensity: 1.35,
   });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { tW: { value: tex('wear') }, tWn: { value: tex('wear_n') }, uWear: { value: wear } });
@@ -33,22 +33,25 @@ export function mechMaterial(u: MechUniforms, wear = 1) {
                      mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
       // 實景掃描的漆面磨損：剝落處露出裸金屬，刮痕改變粗糙度與法線
       .replace('#include <map_fragment>', `#include <map_fragment>
-        vec2 wu = vMapUv*1.55+.31; vec3 wr = texture2D(tW, wu).rgb; float wn = n31(vLocal*.9+3.), solid = 1.-min(vMR.z*4.,1.), chip = wr.r*smoothstep(.46,.66,wn)*solid*uWear;
-        float grime = n31(vLocal*vec3(2.2,.7,2.2)+9.); diffuseColor.rgb *= 1.-.22*smoothstep(.45,.9,grime)*solid;`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5,.5,.49), chip*.85);')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(texture2D(roughnessMap, vRoughnessMapUv).g * 1.4 * vMR.y + (wr.g-.14)*.55*solid + grime*.08, .06, 1.); roughnessFactor = mix(roughnessFactor, .38, chip);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vMR.x, .95, chip);')
+        vec2 wu = vMapUv*1.55+.31; vec3 wr = texture2D(tW, wu).rgb; float wn = n31(vLocal*.9+3.), solid = 1.-step(.01, vMR.z), rim = step(vMR.z, -.5), chip = wr.r*smoothstep(.5,.7,wn)*solid*uWear;
+        chip = max(chip, rim*uWear*smoothstep(.52,.7,n31(vLocal*7.+wn*2.))*.75); // 稜邊碰撞掉漆
+        float grime = n31(vLocal*vec3(2.2,.7,2.2)+9.), streak = n31(vLocal*vec3(9.,.55,9.)+2.); diffuseColor.rgb *= 1.-(.34*smoothstep(.4,.9,grime)+.24*smoothstep(.55,.85,streak))*solid; diffuseColor.rgb *= .92+.16*n31(vLocal*5.5);`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3,.29,.27), chip*.9);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(texture2D(roughnessMap, vRoughnessMapUv).g * 1.4 * vMR.y + (wr.g-.14)*.55*solid + grime*.08, .06, 1.); roughnessFactor = mix(roughnessFactor, .5, chip);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vMR.x, .8, chip);')
       .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale; mapN.xy += (texture2D(tWn, wu).xy*2.-1.)*.55*solid*uWear*(.25+.75*smoothstep(.42,.62,wn));'))
       .replace('#include <emissivemap_fragment>', `
+        // 朝上的表面積塵
+        float up = smoothstep(.35,.95, (vec4(normal,0.)*viewMatrix).y), dst = up*solid*uWear*(.25+.6*smoothstep(.3,.7,n31(vLocal*3.1+17.))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27,.24,.195), dst*.6); roughnessFactor = mix(roughnessFactor, .95, dst); metalnessFactor *= 1.-dst;
         float dn = n31(vLocal*2.6);
-        if (uDissolve > 0.) { if (dn < uDissolve) discard; totalEmissiveRadiance += vec3(1.,.42,.12)*smoothstep(uDissolve+.09, uDissolve, dn)*6.; }
+        if (uDissolve > 0.) { if (dn < uDissolve) discard; totalEmissiveRadiance += vec3(1.,.3,.06)*smoothstep(uDissolve+.05, uDissolve, dn)*1.6; }
         diffuseColor.rgb *= 1. - uBurn*.72*smoothstep(.25,.7,dn);
         totalEmissiveRadiance += vec3(1.,.28,.05)*uBurn*smoothstep(.66,.8,n31(vLocal*3.7+4.))*1.4;
-        totalEmissiveRadiance += vColor.rgb * vMR.z * uGlow;
-        diffuseColor.rgb *= 1. - min(vMR.z, .9);`)
+        totalEmissiveRadiance += vColor.rgb * max(vMR.z, 0.) * uGlow;
+        diffuseColor.rgb *= 1. - clamp(vMR.z, 0., .9);`)
       .replace('#include <opaque_fragment>', `
         float fr = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.);
-        outgoingLight += uRim * fr + vec3(1.,.95,.9) * uFlash * (.35 + fr);
+        outgoingLight += uRim * fr * .16 + vec3(1.,.86,.7) * uFlash * (.05 + fr*.35);
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'mech';

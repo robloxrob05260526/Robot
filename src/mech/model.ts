@@ -22,15 +22,17 @@ const DOWN = new THREE.Vector3(0, -1, 0), XAX = new THREE.Vector3(1, 0, 0);
 const JET_GEO = (() => {
   const g = new THREE.CylinderGeometry(0.3, 0.02, 2.4, 12, 6, true); g.translate(0, -1.25, 0); return g;
 })();
-export const jetMaterial = (color: number) => new THREE.ShaderMaterial({
+/** 推進焰：根部藍白、尾端轉為透明橙色並帶擾動與激波亮節 */
+export const jetMaterial = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-  uniforms: { p: { value: 0 }, t: { value: 0 }, col: { value: new THREE.Color(color) } },
-  vertexShader: `uniform float p, t; varying float v; varying vec3 vn, vv;
-    void main(){ v = uv.y; vec3 q = position; float f = .82 + .18*sin(t*61. + float(gl_InstanceID)*2.) ; q.y *= (.12 + p*1.35) * f; q.xz *= .75 + p*.35;
+  uniforms: { p: { value: 0 }, t: { value: 0 } },
+  vertexShader: `uniform float p, t; varying float v, id; varying vec3 vn, vv;
+    void main(){ v = uv.y; id = float(gl_InstanceID); vec3 q = position; float f = .9 + .1*sin(t*83. + id*2.3) ; q.y *= (.1 + p*1.15) * f; float w = (1.-v); q.x += sin(t*47. + w*9. + id)*.05*w*p; q.z += cos(t*53. + w*8. + id)*.05*w*p; q.xz *= .7 + p*.2;
       vec4 m = modelViewMatrix * instanceMatrix * vec4(q,1.); vv = -m.xyz; vn = normalMatrix * mat3(instanceMatrix) * normal; gl_Position = projectionMatrix * m; }`,
-  fragmentShader: `uniform float p; uniform vec3 col; varying float v; varying vec3 vn, vv;
-    void main(){ float e = pow(abs(dot(normalize(vn), normalize(vv))), 1.6); float a = pow(v, 1.7) * e * smoothstep(0., .08, p);
-      vec3 c = mix(col*2.2, vec3(3.2), pow(v, 5.)*e); gl_FragColor = vec4(c*a*(1.+p*1.4), a); }`,
+  fragmentShader: `uniform float p, t; varying float v, id; varying vec3 vn, vv;
+    void main(){ float e = abs(dot(normalize(vn), normalize(vv))), w = 1. - v; float a = pow(v, 1.4) * pow(e, 2.2) * smoothstep(.04, .2, p);
+      float knot = .75 + .5*pow(.5+.5*cos(w*34.), 4.)*smoothstep(.75,.0,w); vec3 c = mix(vec3(.9,.34,.1), vec3(.62,.78,1.), smoothstep(.45, .85, v)); c = mix(c, vec3(1.,.95,.88)*1.8, pow(v, 7.)*e);
+      gl_FragColor = vec4(c*a*knot*(.5+p*1.5), 1.); }`,
 });
 
 interface Leg { thigh: THREE.Group; shin: THREE.Group; foot: THREE.Group; pos: THREE.Vector3; down: boolean; side: number }
@@ -87,13 +89,13 @@ export class MechModel {
     }
     if (spec.left === 'blade' || spec.left === 'greatsword' || spec.left === 'katana') {
       const len = spec.left === 'blade' ? 6.2 : 6.6, g = new THREE.CylinderGeometry(0.02, spec.left === 'blade' ? 0.2 : 0.3, len, 8); g.rotateX(Math.PI / 2); g.scale(0.4, 1, 1); g.translate(0, spec.left === 'katana' ? 0.2 : 0, len / 2 + (spec.left === 'blade' ? 1.1 : 0.8));
-      const c = new THREE.Color(spec.bladeColor ?? 0x58ffb0);
+      const c = new THREE.Color(0xa8ccff).lerp(new THREE.Color(spec.bladeColor ?? 0xa8ccff), 0.15);
       this.blade = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { c: { value: c }, k: { value: 0 } },
-        vertexShader: 'varying vec3 n, v; void main(){ vec4 m = modelViewMatrix*vec4(position,1.); v=-m.xyz; n=normalMatrix*normal; gl_Position=projectionMatrix*m; }',
-        fragmentShader: 'uniform vec3 c; uniform float k; varying vec3 n, v; void main(){ float e = abs(dot(normalize(n),normalize(v))); gl_FragColor = vec4((c*2.4 + vec3(3.)*pow(e,3.))*k, k); }' }));
+        vertexShader: 'varying vec3 n, v; void main(){ vec4 m = modelViewMatrix*vec4(position,1.); vec3 ax=normalize((modelViewMatrix*vec4(0.,0.,1.,0.)).xyz); v=-m.xyz; v-=ax*dot(v,ax); n=normalMatrix*normal; gl_Position=projectionMatrix*m; }',
+        fragmentShader: 'uniform vec3 c; uniform float k; varying vec3 n, v; void main(){ float e = abs(dot(normalize(n),normalize(v))); gl_FragColor = vec4((c*.7*e + vec3(3.4,3.5,3.7)*pow(e,8.))*k, k); }' }));
       this.geos.push(g); this.arms[1]!.hand.add(this.blade); this.blade.visible = false;
     }
-    this.jetMat = jetMaterial(spec.paint.glow); this.jets = new THREE.InstancedMesh(JET_GEO, this.jetMat, jets.length); this.jets.frustumCulled = false;
+    this.jetMat = jetMaterial(); this.jets = new THREE.InstancedMesh(JET_GEO, this.jetMat, jets.length); this.jets.frustumCulled = false;
     jets.forEach((j, i) => this.jets.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(j.p[0], j.p[1] + 1.6, j.p[2] - 0.75), new THREE.Quaternion().setFromEuler(new THREE.Euler(...j.r)), new THREE.Vector3(j.s, j.s, j.s))));
     this.torso.add(this.jets); this.root.scale.setScalar(scale);
   }

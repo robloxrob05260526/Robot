@@ -19,6 +19,8 @@ async function one(key: string, src: string, srgb: boolean, max = budget(), full
 /** 外牆的 alpha 是玻璃遮罩，經畫布縮圖會遺失牆面顏色，因此低畫質改讀預先縮好的檔案 */
 const wall = (n: TexName) => { const k = quality === 'low' || quality === 'medium'; return one(n, `./tex/${n}${k ? '_1k' : ''}.webp`, true, k ? 1024 : 2048, 2048); };
 export const preload = (names: TexName[]) => Promise.all(names.flatMap((n) => [n.startsWith('f_') ? wall(n) : one(n, `./tex/${n}.webp`, true), one(`${n}_n`, `./tex/${n}_n.webp`, false)]));
+/** 特效圖集：不透明度存在藍色通道，可以安全縮圖 */
+export const preloadFx = async () => { await one('fx', './tex/fx.webp', false); const t = cache.get('fx')!; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; };
 export const preloadLeaf = () => Promise.all([one('leaf', './tex/leaf.webp', true), one('bark', './tex/bark.webp', true)]);
 export type SkyName = 'city' | 'desert' | 'snow';
 export const preloadSky = async (n: SkyName) => { await one(`sky_${n}`, `./sky/${n}.webp`, true, 4096); const t = cache.get(`sky_${n}`)!; t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; };

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, seeded, type Rng } from '../core/math';
-import { facadeMat, leafMat, pbr, preload, preloadLeaf, preloadSky, scanMat, tex, type SkyName, type TexName } from '../render/tex';
+import { facadeMat, leafMat, pbr, preload, preloadFx, preloadLeaf, preloadSky, scanMat, tex, type SkyName, type TexName } from '../render/tex';
 import { leafClusters, loadScans, scan, type ScanName } from '../render/scans';
 import type { Stage } from '../render/stage';
 import { QUALITY } from '../render/stage';
@@ -14,20 +14,20 @@ interface Look {
   name: string; env: SkyName; envI: number; top: number; hor: number; low: number; sun: number; sunI: number; dir: [number, number, number];
   fog: number; fogD: number; hemi: [number, number, number]; stars: number; clouds: number; planet: number; pano: number;
   grade: { lift: [number, number, number]; gain: [number, number, number]; sat: number; contrast: number; exposure: number; bloom: number };
-  dust: number; music: string; tex: TexName[];
+  dust: number; /** 煙塵的受光顏色：直射光與環境光 */ fxSun: number; fxAmb: number; music: string; tex: TexName[];
 }
 export const LOOK: Record<Theme, Look> = {
-  city: { name: '晴空舊都・新淵', env: 'city', envI: 2.5, top: 0x2f6fb8, hor: 0xc4d8ea, low: 0x9aa6ae, sun: 0xfff0d8, sunI: 5.2, dir: [0.56, 0.83, 0.5], fog: 0xb4c9dc, fogD: 0.0021, hemi: [0xcfe0f4, 0xa09a90, 1.1], stars: 0, clouds: 0, planet: 0, pano: 1.5,
-    grade: { lift: [0.004, 0.006, 0.01], gain: [1.02, 1, 0.98], sat: 1.14, contrast: 1.04, exposure: 0.76, bloom: 0.14 }, dust: 0xb5ada0, music: 'battle1', tex: ['asphalt', 'paving', 'grass', 'concrete', 'metal', 'props', 'f_office', 'f_flats', 'f_curtain', 'f_fins', 'f_brick'] },
-  desert: { name: '赤砂遺跡・焚風谷', env: 'desert', envI: 2.2, top: 0x2f6fb8, hor: 0xe6d2b8, low: 0xc79a6a, sun: 0xffe9c8, sunI: 4.8, dir: [-0.62, 0.73, 0.48], fog: 0xe9d6ba, fogD: 0.0019, hemi: [0xcfe0f2, 0xcf9a6c, 1.2], stars: 0, clouds: 0, planet: 0, pano: 1.5,
-    grade: { lift: [0.006, 0.003, 0], gain: [1.03, 1, 0.96], sat: 1.06, contrast: 1.0, exposure: 0.68, bloom: 0.16 }, dust: 0xd9b083, music: 'battle2', tex: ['sand', 'rock', 'scan', 'props', 'metal'] },
-  snow: { name: '極凍基地・晴雪原', env: 'snow', envI: 1.45, top: 0x3f7fc4, hor: 0xd8e8f6, low: 0xc6d6e4, sun: 0xfff2de, sunI: 4.6, dir: [0.6, 0.45, -0.55], fog: 0xc8dcee, fogD: 0.0026, hemi: [0xb4d0f0, 0xdfe8f0, 0.55], stars: 0, clouds: 0, planet: 0, pano: 1.9,
-    grade: { lift: [0, 0.004, 0.01], gain: [0.99, 1, 1.03], sat: 1.05, contrast: 1.03, exposure: 0.6, bloom: 0.14 }, dust: 0xe8f2ff, music: 'battle2', tex: ['snow', 'rock', 'scan', 'metal', 'corrugated', 'concrete'] },
-  orbit: { name: '軌道要塞・天穹環', env: 'snow', envI: 2.3, top: 0x3f86d8, hor: 0xc4e2fa, low: 0xbfdcf2, sun: 0xfff6e8, sunI: 4.2, dir: [0.5, 0.68, 0.55], fog: 0x9cc0e2, fogD: 0.0006, hemi: [0xc4dcf6, 0xb4c8da, 1.1], stars: 0.12, clouds: 0, planet: 1, pano: 0,
-    grade: { lift: [0.002, 0.004, 0.008], gain: [1, 1, 1.02], sat: 1.1, contrast: 1.02, exposure: 0.78, bloom: 0.16 }, dust: 0xb8c2cc, music: 'orbit', tex: ['metal', 'hangar'] },
+  city: { name: '晴空舊都・新淵', env: 'city', envI: 2.5, top: 0x2f6fb8, hor: 0xc4d8ea, low: 0x9aa6ae, sun: 0xfff0d8, sunI: 5.2, dir: [0.56, 0.83, 0.5], fog: 0xbcc4ca, fogD: 0.0034, hemi: [0xcfe0f4, 0xa09a90, 1.1], stars: 0, clouds: 0, planet: 0, pano: 1.5,
+    grade: { lift: [0.004, 0.006, 0.01], gain: [1.02, 1, 0.98], sat: 0.8, contrast: 1.05, exposure: 0.76, bloom: 0.14 }, dust: 0xb5ada0, fxSun: 0xfff0d8, fxAmb: 0xa8b8cc, music: 'battle1', tex: ['asphalt', 'paving', 'grass', 'concrete', 'metal', 'props', 'f_office', 'f_flats', 'f_curtain', 'f_fins', 'f_brick'] },
+  desert: { name: '赤砂遺跡・焚風谷', env: 'desert', envI: 2.2, top: 0x2f6fb8, hor: 0xe6d2b8, low: 0xc79a6a, sun: 0xffe9c8, sunI: 4.8, dir: [-0.62, 0.73, 0.48], fog: 0xd8c6ab, fogD: 0.0032, hemi: [0xcfe0f2, 0xcf9a6c, 1.2], stars: 0, clouds: 0, planet: 0, pano: 1.5,
+    grade: { lift: [0.006, 0.003, 0], gain: [1.02, 1, 0.97], sat: 0.7, contrast: 1.05, exposure: 0.68, bloom: 0.16 }, dust: 0xd9b083, fxSun: 0xffe4c0, fxAmb: 0xc4b49c, music: 'battle2', tex: ['sand', 'rock', 'scan', 'props', 'metal'] },
+  snow: { name: '極凍基地・晴雪原', env: 'snow', envI: 1.45, top: 0x3f7fc4, hor: 0xd8e8f6, low: 0xc6d6e4, sun: 0xfff2de, sunI: 4.6, dir: [0.6, 0.45, -0.55], fog: 0xcdd8e0, fogD: 0.0038, hemi: [0xb4d0f0, 0xdfe8f0, 0.55], stars: 0, clouds: 0, planet: 0, pano: 1.9,
+    grade: { lift: [0, 0.004, 0.01], gain: [0.99, 1, 1.03], sat: 0.8, contrast: 1.05, exposure: 0.6, bloom: 0.14 }, dust: 0xe8f2ff, fxSun: 0xfff2de, fxAmb: 0xb4c8e0, music: 'battle2', tex: ['snow', 'rock', 'scan', 'metal', 'corrugated', 'concrete'] },
+  orbit: { name: '軌道要塞・天穹環', env: 'snow', envI: 2.3, top: 0x3f86d8, hor: 0xc4e2fa, low: 0xbfdcf2, sun: 0xfff6e8, sunI: 4.2, dir: [0.5, 0.68, 0.55], fog: 0xa9bccb, fogD: 0.0009, hemi: [0xc4dcf6, 0xb4c8da, 1.1], stars: 0.12, clouds: 0, planet: 1, pano: 0,
+    grade: { lift: [0.002, 0.004, 0.008], gain: [1, 1, 1.02], sat: 0.8, contrast: 1.05, exposure: 0.78, bloom: 0.16 }, dust: 0xb8c2cc, fxSun: 0xfff6e8, fxAmb: 0xb0c4dc, music: 'orbit', tex: ['metal', 'hangar'] },
 };
 /** 戰鬥開始前載入該戰場需要的材質 */
-export const loadArena = (t: Theme) => Promise.all([preload(LOOK[t].tex), preloadSky(LOOK[t].env), loadScans(), t === 'city' ? preloadLeaf() : null]);
+export const loadArena = (t: Theme) => Promise.all([preload(LOOK[t].tex), preloadSky(LOOK[t].env), loadScans(), preloadFx(), t === 'city' ? preloadLeaf() : null]);
 
 const paint = (g: THREE.BufferGeometry, c: THREE.Color) => { const n = g.attributes.position!.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 /** 實景外牆貼圖：欄數、樓層數、每欄寬度（公尺）；每層 4 公尺 */
@@ -42,7 +42,7 @@ export const SKY_FS = `varying vec3 d; uniform vec3 top, hor, low, sunC, sd; uni
   void main(){ vec3 r = normalize(d); float y = r.y;
     if (planet > .5) y = clamp(y+.12, -1., 1.);
     vec3 c = y > 0. ? mix(hor, top, pow(clamp(y,0.,1.), planet > .5 ? .6 : .48)) : mix(hor, low, pow(clamp(-y,0.,1.), .35));
-    if (pano > 0.) { vec3 k = texture2D(sky, vec2(fract((atan(r.z,r.x)-az)/6.2831853+.5), asin(clamp(y,0.,1.))/1.5707963)).rgb; c = mix(hor, k*pano, smoothstep(-.005,.085,y)); }
+    if (pano > 0.) { vec3 k = texture2D(sky, vec2(fract((atan(r.z,r.x)-az)/6.2831853+.5), asin(clamp(y,0.,1.))/1.5707963)).rgb; c = mix(hor, k*pano, smoothstep(-.005,.16,y)); c = mix(c, vec3(dot(c, vec3(.3,.5,.2))), .38); }
     float s = max(dot(r, sd), 0.);
     if (stars > 0.) { vec3 q = r*220.; vec3 i = floor(q); float k = h(i); float st = smoothstep(.9965,1.,k)*smoothstep(.6,.1,length(fract(q)-.5)); c += st*stars*(1.4+2.*h(i+3.))*mix(vec3(.7,.8,1.),vec3(1.,.9,.75),h(i+9.))*(planet>.5?1.:smoothstep(.02,.4,y));
       }
@@ -170,7 +170,7 @@ export class Arena {
   }
   /** 掃描岩石：rad 為半徑、h 為高度；small 使用低面數版本 */
   private boulder(x: number, z: number, rad: number, h: number, small = false) {
-    const r = this.r, k = r.int(0, 3), s = rad * 1.08, deep = k === 3 ? 0.3 : 0.05, v = Math.round(r.range(205, 255)); this.put(`rock${k}${small ? 's' : ''}` as ScanName, x, -h * deep, z, r() * 6.283, s, h * (1 + deep), s, (v << 16) | (v << 8) | v, small ? r.range(-0.2, 0.2) : 0);
+    const r = this.r, k = r.int(0, 3), s = rad * 1.08, deep = k === 3 ? 0.3 : 0.05, v = Math.round(r.range(205, 255)); this.put(`rock${k}${small ? 's' : ''}` as ScanName, x, -h * deep, z, r() * 6.283, s, h * (1 + deep), s, this.theme === 'desert' ? (Math.round(v * 0.8) << 16) | (Math.round(v * 0.93) << 8) | v : (v << 16) | (v << 8) | v, small ? r.range(-0.2, 0.2) : 0);
   }
   private cells<T>(all: T[], at: (e: T) => [number, number], cell: number) { const g = new Map<string, T[]>(); for (const e of all) { const [x, z] = at(e), k = `${Math.floor(x / cell)},${Math.floor(z / cell)}`, l = g.get(k); if (l) l.push(e); else g.set(k, [e]); } return g.values(); }
   private flush(m: THREE.Material, cell = 170) {
@@ -187,7 +187,7 @@ export class Arena {
   }
   // ── 赤砂遺跡 ─────────────────────────────────
   private desert(pq: number) {
-    const r = this.r, stone = { color: 0xffb888, gain: 1.9, rough: 1, ns: 1.6 }; this.ground(pbr('sand', 11, { flat: true, rough: 1, ns: 1.1, color: 0xf0d4b4 })); this.hills(pbr('rock', 70, stone), 10, 130, this.R + 40, 900);
+    const r = this.r, stone = { color: 0xe8c4a0, gain: 1.7, rough: 1, ns: 1.6 }; this.ground(pbr('sand', 11, { flat: true, rough: 1, ns: 1.1, color: 0xf0d4b4 })); this.hills(pbr('rock', 70, stone), 10, 130, this.R + 40, 900);
     const steel: THREE.BufferGeometry[] = [], P = (g: THREE.BufferGeometry, c: number) => steel.push(paint(g, new THREE.Color(c)));
     for (let i = 0; i < 26; i++) { const t = r() * 6.283, d = r.range(46, this.R - 6), x = Math.cos(t) * d, z = Math.sin(t) * d, rad = r.range(5.5, 13), h = Math.min(r.range(9, 42), rad * 3); if (!this.free(x, z, rad + 9)) continue; this.boulder(x, z, rad, h); for (let k = 0; k < 5; k++) { const a = r() * 6.283, q = rad * r.range(1, 1.35); this.boulder(x + Math.cos(a) * q, z + Math.sin(a) * q, r.range(1, 3), r.range(0.9, 3.2), true); } this.cyls.push({ x, z, r: rad * 0.9, h: h * 0.9 }); }
     for (let i = 0; i < 90 * pq; i++) { const t = r() * 6.283, d = r.range(20, this.R + 60); this.boulder(Math.cos(t) * d, Math.sin(t) * d, r.range(0.4, 2), r.range(0.5, 1.8), true); }
@@ -248,8 +248,8 @@ export class Arena {
 
   // ── 可引爆的燃料槽 ───────────────────────────
   private makeProps(n: number) {
-    const g = mergeGeometries([paint(new THREE.CylinderGeometry(1.5, 1.5, 4, 14).translate(0, 2, 0), new THREE.Color(0xb8371f)), paint(new THREE.CylinderGeometry(1.56, 1.56, 0.5, 14).translate(0, 3, 0), new THREE.Color(0xe8c04a)), paint(new THREE.CylinderGeometry(0.5, 1.4, 0.5, 14).translate(0, 4.2, 0), new THREE.Color(0x555a60))]);
-    const m = new THREE.InstancedMesh(g, pbr('metal', 3.5, { vertexColors: true, color: 0xffffff, rough: 0.5, metal: 0.25, ns: 0.9 }), n * 2); m.castShadow = m.receiveShadow = true; let i = 0; const M = new THREE.Matrix4();
+    const g = mergeGeometries([paint(new THREE.CylinderGeometry(1.5, 1.5, 4, 14).translate(0, 2, 0), new THREE.Color(0x6a3024)), paint(new THREE.CylinderGeometry(1.56, 1.56, 0.5, 14).translate(0, 3, 0), new THREE.Color(0xa09478)), paint(new THREE.CylinderGeometry(0.5, 1.4, 0.5, 14).translate(0, 4.2, 0), new THREE.Color(0x555a60))]);
+    const m = new THREE.InstancedMesh(g, pbr('metal', 3.5, { vertexColors: true, color: 0xffffff, rough: 0.8, metal: 0.15, ns: 1.2 }), n * 2); m.castShadow = m.receiveShadow = true; let i = 0; const M = new THREE.Matrix4();
     for (let k = 0; k < 400 && i < n * 2 - 1; k++) { const t = this.r() * 6.283, d = this.r.range(28, this.R - 12), x = Math.cos(t) * d, z = Math.sin(t) * d; if (!this.free(x, z, 4)) continue; for (const o of [0, 3.4]) { this.props.push({ x: x + o, z, hp: 300, r: 1.7, h: 4.4, i }); m.setMatrixAt(i++, M.makeTranslation(x + o, 0, z)); } }
     m.count = i; this.propMesh = m; this.group.add(m);
   }

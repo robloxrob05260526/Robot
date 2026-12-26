@@ -4,11 +4,11 @@ import { setTexQuality, skyHDR, type SkyName } from './tex';
 import { Post, defaultGrade, type Grade } from './post';
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
-export const QUALITY: Record<Quality, { name: string; scale: number; msaa: number; shadow: number; mips: number; fx: number; lights: number; props: number }> = {
-  low: { name: '流暢', scale: 0.7, msaa: 0, shadow: 1024, mips: 4, fx: 0.45, lights: 0, props: 0.5 },
-  medium: { name: '平衡', scale: 1, msaa: 2, shadow: 1024, mips: 5, fx: 0.7, lights: 2, props: 0.8 },
-  high: { name: '精緻', scale: 1.4, msaa: 4, shadow: 2048, mips: 6, fx: 1, lights: 4, props: 1 },
-  ultra: { name: '極致', scale: 2, msaa: 4, shadow: 4096, mips: 6, fx: 1.3, lights: 4, props: 1 },
+export const QUALITY: Record<Quality, { name: string; scale: number; msaa: number; shadow: number; mips: number; fx: number; lights: number; props: number; ao: boolean }> = {
+  low: { name: '流暢', scale: 0.7, msaa: 0, shadow: 1024, mips: 4, fx: 0.45, lights: 0, props: 0.5, ao: false },
+  medium: { name: '平衡', scale: 1, msaa: 2, shadow: 1024, mips: 5, fx: 0.7, lights: 2, props: 0.8, ao: true },
+  high: { name: '精緻', scale: 1.4, msaa: 4, shadow: 2048, mips: 6, fx: 1, lights: 4, props: 1, ao: true },
+  ultra: { name: '極致', scale: 2, msaa: 4, shadow: 4096, mips: 6, fx: 1.3, lights: 4, props: 1, ao: true },
 };
 export type EnvName = SkyName | 'studio' | 'warehouse';
 const HDR: Record<Exclude<EnvName, SkyName>, () => Promise<{ default: string }>> = {
@@ -34,7 +34,7 @@ export class Stage {
     setTexQuality(this.quality);
     const q = QUALITY[this.quality], W = innerWidth, H = innerHeight, s = Math.min(devicePixelRatio || 1, q.scale) * this.dyn;
     this.w = Math.max(16, Math.round(W * s)); this.h = Math.max(16, Math.round(H * s));
-    this.r.setPixelRatio(1); this.r.setSize(this.w, this.h, false); this.post.resize(this.w, this.h, q.msaa, q.mips);
+    this.r.setPixelRatio(1); this.r.setSize(this.w, this.h, false); this.post.resize(this.w, this.h, q.msaa, q.mips, q.ao && this.dyn > 0.8);
     this.cam.aspect = W / H; this.cam.updateProjectionMatrix();
   }
   /** 幀時間持續過高即降解析度，寬裕時慢慢升回 */

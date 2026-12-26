@@ -5,10 +5,13 @@ export type Mat = 'pri' | 'sec' | 'acc' | 'frame' | 'steel' | 'black' | 'gold' |
 type V3 = [number, number, number];
 /** 金屬度、粗糙度、自發光 */
 const MR: Record<Mat, V3> = {
-  pri: [0.28, 0.62, 0], sec: [0.32, 0.58, 0], acc: [0.3, 0.52, 0], frame: [0.6, 0.6, 0], steel: [1, 0.36, 0], black: [0.5, 0.75, 0],
-  gold: [1, 0.3, 0], glow: [0, 1, 3.2], hot: [0, 1, 2.4], eye: [0, 1, 6],
+  pri: [0.04, 0.8, 0], sec: [0.06, 0.76, 0], acc: [0.04, 0.78, 0], frame: [0.75, 0.62, 0], steel: [0.95, 0.46, 0], black: [0.2, 0.85, 0],
+  gold: [0.9, 0.52, 0], glow: [0.4, 0.16, 0.22], hot: [0.8, 0.7, 0], eye: [0, 0.3, 2.6],
 };
-const FIXED: Partial<Record<Mat, number>> = { frame: 0x444952, steel: 0x9aa2ab, black: 0x15171b, gold: 0xd9a441, hot: 0xff8a3a };
+const FIXED: Partial<Record<Mat, number>> = { frame: 0x3a3b3c, steel: 0x86857f, black: 0x161617, gold: 0x6a655c, hot: 0x2a1d16 };
+/** 把設定色轉成軍規消光塗料：降低彩度、壓縮明度，白色變成淺灰而不是塑膠白 */
+export const military = (hex: number, sat = 0.5) => { const c = new THREE.Color(hex), h = { h: 0, s: 0, l: 0 }; c.getHSL(h, THREE.SRGBColorSpace); return c.setHSL(h.h, h.s * sat * (h.h > 0.5 && h.h < 0.9 ? 0.55 : 1), 0.2 + h.l * 0.47, THREE.SRGBColorSpace).lerp(new THREE.Color(0.17, 0.165, 0.145), 0.12); };
+const rnd = (n: number) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
 export interface BoxOpt { c?: number; r?: V3; tx?: number; tz?: number; ox?: number; oz?: number }
 
@@ -17,10 +20,11 @@ export class Kit {
   private pos: number[] = []; private nor: number[] = []; private uv: number[] = []; private col: number[] = []; private mr: number[] = [];
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
   private pal: Record<Mat, THREE.Color>;
-  private seed = 1;
-  constructor(paint: Paint, eye?: number) {
+  private seed = 1; private tint = 1;
+  /** detail：在大面積裝甲上自動加鋪外掛裝甲片、螺栓與格柵 */
+  constructor(paint: Paint, eye?: number, private detail = true) {
     const f = (h: number) => new THREE.Color(h);
-    this.pal = { pri: f(paint.pri), sec: f(paint.sec), acc: f(paint.acc), glow: f(paint.glow), eye: f(eye ?? paint.glow), frame: f(FIXED.frame!), steel: f(FIXED.steel!), black: f(FIXED.black!), gold: f(FIXED.gold!), hot: f(FIXED.hot!) };
+    this.pal = { pri: military(paint.pri), sec: military(paint.sec), acc: military(paint.acc, 0.62), glow: military(paint.glow, 0.35), eye: f(0xffb878).lerp(f(eye ?? paint.glow), 0.25), frame: f(FIXED.frame!), steel: f(FIXED.steel!), black: f(FIXED.black!), gold: f(FIXED.gold!), hot: f(FIXED.hot!) };
   }
   private get m() { return this.stack[this.stack.length - 1]!; }
   /** 在位移／旋轉／縮放後的座標系中繪製 */
@@ -42,12 +46,11 @@ export class Kit {
       flip = n.dot(mid.sub(c)) < 0;
     } else flip = m.determinant() < 0;
     if (flip) { p.reverse(); n.negate(); }
-    const col = this.pal[mat].clone(), mr = MR[mat];
-    let rough = mr[1], metal = mr[0];
-    if (edge && mr[2] === 0) { col.lerp(new THREE.Color(0.62, 0.64, 0.67), 0.26 * edge); rough *= 0.72; metal = Math.min(1, metal + 0.25); }
+    const mr = MR[mat], col = this.pal[mat].clone().multiplyScalar(mr[2] ? 1 : this.tint);
+    const rough = mr[1], metal = mr[0], em = mr[2] || (edge ? -1 : 0); // 負值標記稜邊，著色器在該處露出磨損底材
     const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z), K = 0.16, o = (this.seed * 0.37) % 1;
     for (let i = 1; i < p.length - 1; i++) for (const v of [p[0]!, p[i]!, p[i + 1]!]) {
-      this.pos.push(v.x, v.y, v.z); this.nor.push(n.x, n.y, n.z); this.col.push(col.r, col.g, col.b); this.mr.push(metal, rough, mr[2]);
+      this.pos.push(v.x, v.y, v.z); this.nor.push(n.x, n.y, n.z); this.col.push(col.r, col.g, col.b); this.mr.push(metal, rough, em);
       if (ax > ay && ax > az) this.uv.push(v.z * K + o, v.y * K + o); else if (ay > az) this.uv.push(v.x * K + o, v.z * K + o); else this.uv.push(v.x * K + o, v.y * K + o);
     }
   }
@@ -67,7 +70,26 @@ export class Kit {
           for (const u of S) this.face([X(s, t, u), Y(s, t, u), Z(s, t, u)], C, mat, 1);
         }
       }
+      if (this.detail && (mat === 'pri' || mat === 'sec')) {
+        const q: [THREE.Vector3[], number, number][] = [[[Z(-1, -1, 1), Z(1, -1, 1), Z(1, 1, 1), Z(-1, 1, 1)], w, h], [[Z(1, -1, -1), Z(-1, -1, -1), Z(-1, 1, -1), Z(1, 1, -1)], w, h], [[X(-1, -1, -1), X(-1, -1, 1), X(-1, 1, 1), X(-1, 1, -1)], d, h], [[X(1, -1, 1), X(1, -1, -1), X(1, 1, -1), X(1, 1, 1)], d, h], [[Y(-1, 1, 1), Y(1, 1, 1), Y(1, 1, -1), Y(-1, 1, -1)], w, d]];
+        q.forEach(([f, a, b], i) => { if (Math.min(a, b) > 0.42 && a * b > 0.32) this.clad(f, a, b, C, mat, this.seed * 7 + i); });
+      }
     }, o.r);
+  }
+  /** 在四角面上加鋪裝甲片：依種子選擇單片、上下分片或附格柵的版型 */
+  private clad(f: THREE.Vector3[], w: number, h: number, C: THREE.Vector3, mat: Mat, s: number) {
+    const r = rnd(s), at = (u: number, v: number) => f[0]!.clone().lerp(f[1]!, u).lerp(f[3]!.clone().lerp(f[2]!, u), v), n = new THREE.Vector3().subVectors(f[1]!, f[0]!).cross(new THREE.Vector3().subVectors(f[3]!, f[0]!)).normalize(); if (!isFinite(n.x)) return;
+    const slab = (u0: number, v0: number, u1: number, v1: number, t: number, m: Mat, cut = 0) => {
+      const k = cut / w, j = cut / h, P: [number, number][] = [[u0 + k, v0], [u1, v0], [u1, v1 - j], [u1 - k, v1], [u0, v1], [u0, v0 + j]], b = 0.02, cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, lo = P.map(([u, v]) => at(u, v)), hi = P.map(([u, v]) => at(u + Math.sign(cu - u) * (b / w), v + Math.sign(cv - v) * (b / h)).addScaledVector(n, t));
+      this.face(hi, C, m); for (let i = 0; i < 6; i++) { const q = (i + 1) % 6; this.face([lo[i]!, lo[q]!, hi[q]!, hi[i]!], C, m, 1); }
+    };
+    const bolt = (u: number, v: number, t: number) => { const o = at(u, v).addScaledVector(n, t), x = new THREE.Vector3().subVectors(f[1]!, f[0]!).normalize(), y = new THREE.Vector3().crossVectors(n, x), c = [0, 1, 2, 3, 4].map((i) => o.clone().addScaledVector(x, Math.cos(i * 1.2566) * 0.026).addScaledVector(y, Math.sin(i * 1.2566) * 0.026)), d = c.map((p) => p.clone().addScaledVector(n, 0.02)); this.face(d, C, 'steel'); for (let i = 0; i < 5; i++) this.face([c[i]!, c[(i + 1) % 5]!, d[(i + 1) % 5]!, d[i]!], C, 'steel'); };
+    const mu = 0.07 / w, mv = 0.07 / h, t = 0.035 + rnd(s + 3) * 0.03, keep = this.tint, bu = 0.13 / w, bv = 0.13 / h; if (r < 0.2) return;
+    this.tint = 0.86 + rnd(s + 1) * 0.24;
+    if (r < 0.55) { slab(mu, mv, 1 - mu, 1 - mv, t, mat, 0.12); if (w * h > 0.55) for (const u of [bu * 1.7, 1 - bu * 1.7]) for (const v of [bv * 1.7, 1 - bv * 1.7]) bolt(u, v, t); }
+    else if (r < 0.8) { const v = 0.4 + rnd(s + 2) * 0.25; slab(mu, mv, 1 - mu, v - mv / 2, t, mat, 0.08); this.tint = 0.86 + rnd(s + 5) * 0.24; slab(mu, v + mv / 2, 1 - mu, 1 - mv, t * 0.7, mat, 0.06); bolt(bu, bv, t); bolt(1 - bu, bv, t); }
+    else { const u = 0.36; slab(mu, mv, 1 - u, 1 - mv, t, mat, 0.08); this.tint = 1; for (let i = 0; i < 5; i++) { const v = 0.14 + i * 0.155; slab(1 - u + mu, v, 1 - mu, v + 0.075, 0.045, 'black'); } bolt(bu, 1 - bv, t); }
+    this.tint = keep;
   }
   /** 多邊形板件：XY 輪廓沿 Z 擠出，邊緣倒角 */
   poly(pts: [number, number][], d: number, x: number, y: number, z: number, mat: Mat, r: V3 = [0, 0, 0], bevel = 0.05) {

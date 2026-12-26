@@ -13,6 +13,7 @@
     "assets": "python3 tools/fetch_assets.py",
     "models": "node tools/make_tree.mjs && node tools/make_models.mjs",
     "textures": "python3 tools/make_textures.py",
+    "fx": "python3 tools/make_fx.py",
     "fonts": "python3 tools/make_fonts.py",
     "art": "node tools/make_art.mjs"
   },

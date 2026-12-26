@@ -11,7 +11,7 @@
 | 掃描模型：namaqualand_boulder_03、04、05、06、covered_car、street_lamp_01、concrete_road_barrier_02、quiver_tree_02、island_tree_01 | [Poly Haven](https://polyhaven.com/models) | CC0 |
 | 建築外牆（Facade006、018A、019A、021A、022A）、草地（Grass004）、浪板（CorrugatedSteel005）、機體漆面磨損（PaintedMetal004） | [ambientCG](https://ambientcg.com) | CC0 |
 | 機庫環境光 HDRI | [@pmndrs/assets](https://www.npmjs.com/package/@pmndrs/assets) | CC0 |
-| Chakra Petch 字型 | [Fontsource](https://fontsource.org/fonts/chakra-petch) | SIL OFL 1.1 |
+| Barlow Condensed 字型 | [Fontsource](https://fontsource.org/fonts/barlow-condensed) | SIL OFL 1.1 |
 | 思源黑體（Noto Sans TC），已裁切字集 | [Fontsource](https://fontsource.org/fonts/noto-sans-tc) | SIL OFL 1.1 |
 | three.js 3D 引擎 | [three.js](https://threejs.org) | MIT |
 

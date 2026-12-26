@@ -19,5 +19,5 @@ for w in (500, 900):
         if have: t = f'{tmp}/{len(parts)}.ttf'; cut(p, have, t); parts.append(t); left -= have
     m = merge.Merger().merge(parts); out = f'{ROOT}/public/fonts/tc-{w}.woff2'; m.flavor = 'woff2'; m.save(out)
     print(w, len(need), 'glyphs', os.path.getsize(out) // 1024, 'KB', 'missing:', ''.join(map(chr, sorted(left))))
-cut(f'{ROOT}/node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2', set(range(0x20, 0x7f)), f'{ROOT}/public/fonts/chakra-700.woff2', 'woff2')
-cut(f'{ROOT}/node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-500-normal.woff2', set(range(0x20, 0x7f)), f'{ROOT}/public/fonts/chakra-500.woff2', 'woff2')
+for w in (500, 700):
+    cut(f'{ROOT}/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-{w}-normal.woff2', set(range(0x20, 0x7f)), f'{ROOT}/public/fonts/barlow-{w}.woff2', 'woff2')

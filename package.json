@@ -13,14 +13,15 @@
     "assets": "python3 tools/fetch_assets.py",
     "models": "node tools/make_tree.mjs && node tools/make_models.mjs",
     "textures": "python3 tools/make_textures.py",
-    "fonts": "python3 tools/make_fonts.py"
+    "fonts": "python3 tools/make_fonts.py",
+    "art": "node tools/make_art.mjs"
   },
   "dependencies": {
     "@pmndrs/assets": "^1.7.0",
     "three": "^0.180.0"
   },
   "devDependencies": {
-    "@fontsource/chakra-petch": "^5.3.1",
+    "@fontsource/barlow-condensed": "^6.0.0",
     "@fontsource/noto-sans-tc": "^5.3.2",
     "@types/node": "^22.20.8",
     "@types/three": "^0.180.0",

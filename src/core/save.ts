@@ -1,12 +1,16 @@
-import type { AffixKey, Item, Paint, Rarity, Slot } from '../data/parts.ts';
+import type { AffixKey, Item, Paint, Rarity, Series, Slot } from '../data/parts.ts';
 import { AFFIX, MAX_LV, PART, PARTS, PAINTS, RARITY } from '../data/parts.ts';
+import { FRAMES, isSkill, SK_MAX, SK_SLOTS, type SkillId } from '../data/skills.ts';
 import type { Quality } from '../render/stage.ts';
 
 export interface Settings { quality: Quality; autoRes: boolean; music: number; sfx: number; sens: number; invert: boolean; shake: number; autoLock: boolean; autoFire: boolean; numbers: boolean; vibrate: boolean; lefty: boolean; btn: number; op: number; pad: Record<string, { x: number; y: number; s: number }> }
+/** 技能收藏：own 為等級、load 為每種機型的三格配置、sr／ur 為距離上次出貨的抽數 */
+export interface SkillBox { own: Partial<Record<SkillId, number>>; load: Record<Series, (SkillId | null)[]>; tix: number; sr: number; ur: number; n: number }
+export const newBox = (): SkillBox => ({ own: {}, load: Object.fromEntries(FRAMES.map((f) => [f, Array<SkillId | null>(SK_SLOTS).fill(null)])) as SkillBox['load'], tix: 10, sr: 0, ur: 0, n: 0 });
 export interface Save {
   v: 1; at: number; credits: number; alloy: number; chips: number; exp: number; lv: number; tp: number; items: Item[]; next: number; eq: Record<Slot, number>;
   presets: (Record<Slot, number> | null)[]; paint: Paint; talents: Record<string, number>; clear: Record<string, number>; arena: number; endless: number; score: number;
-  stats: { kills: number; bosses: number; dodges: number; staggers: number; melee: number; sorties: number; wins: number; dmg: number; upgrades: number; time: number; ods: number }; ach: Record<string, 1>; shop: { day: string; items: Item[]; sold: number[] }; daily: string; tut: boolean; set: Settings;
+  stats: { kills: number; bosses: number; dodges: number; staggers: number; melee: number; sorties: number; wins: number; dmg: number; upgrades: number; time: number; ods: number }; ach: Record<string, 1>; shop: { day: string; items: Item[]; sold: number[] }; daily: string; tut: boolean; set: Settings; sk: SkillBox;
 }
 const KEY = 'steel-firmament-save-v1';
 export const defaultSettings = (): Settings => ({ quality: 'medium', autoRes: true, music: 0.6, sfx: 0.85, sens: 1, invert: false, shake: 1, autoLock: true, autoFire: false, numbers: true, vibrate: true, lefty: false, btn: 1, op: 0.9, pad: {} });
@@ -15,7 +19,7 @@ export function newSave(): Save {
   const items: Item[] = base.map((id, i) => ({ uid: i + 1, id, lv: 0, rar: 0, aff: [] })), eq = {} as Record<Slot, number>;
   items.forEach((i) => (eq[PART[i.id]!.slot] = i.uid));
   return { v: 1, at: 0, credits: 6000, alloy: 20, chips: 0, exp: 0, lv: 1, tp: 0, items, next: 10, eq, presets: [null, null, null], paint: { ...PAINTS[0]!.paint }, talents: {}, clear: {}, arena: 0, endless: 0, score: 0,
-    stats: { kills: 0, bosses: 0, dodges: 0, staggers: 0, melee: 0, sorties: 0, wins: 0, dmg: 0, upgrades: 0, time: 0, ods: 0 }, ach: {}, shop: { day: '', items: [], sold: [] }, daily: '', tut: false, set: defaultSettings() };
+    stats: { kills: 0, bosses: 0, dodges: 0, staggers: 0, melee: 0, sorties: 0, wins: 0, dmg: 0, upgrades: 0, time: 0, ods: 0 }, ach: {}, shop: { day: '', items: [], sold: [] }, daily: '', tut: false, set: defaultSettings(), sk: newBox() };
 }
 /** 驗證並補齊匯入或舊版存檔；格式不符時回傳 null */
 export function sanitize(raw: unknown): Save | null {
@@ -29,7 +33,13 @@ export function sanitize(raw: unknown): Save | null {
   seen.clear();
   return { ...n, at: num(r.at, 0), credits: num(r.credits, 0), alloy: num(r.alloy, 0), chips: num(r.chips, 0), exp: num(r.exp, 0), lv: Math.max(1, Math.min(60, num(r.lv, 1))), tp: num(r.tp, 0), items, next: Math.max(num(r.next, 10), ...items.map((i) => i.uid + 1)), eq,
     presets: [0, 1, 2].map((i) => r.presets?.[i] ?? null), paint: { ...n.paint, ...rec(r.paint) } as Paint, talents: rec(r.talents), clear: rec(r.clear), arena: num(r.arena, 0), endless: num(r.endless, 0), score: num(r.score, 0), stats: { ...n.stats, ...rec(r.stats) } as Save['stats'], ach: rec(r.ach) as Record<string, 1>,
-    shop: r.shop && typeof r.shop.day === 'string' && Array.isArray(r.shop.items) ? { day: r.shop.day, items: r.shop.items.map(item).filter((i): i is Item => !!i), sold: Array.isArray(r.shop.sold) ? r.shop.sold : [] } : n.shop, daily: typeof r.daily === 'string' ? r.daily : '', tut: !!r.tut, set: { ...n.set, ...(r.set ?? {}) } };
+    shop: r.shop && typeof r.shop.day === 'string' && Array.isArray(r.shop.items) ? { day: r.shop.day, items: r.shop.items.map(item).filter((i): i is Item => !!i), sold: Array.isArray(r.shop.sold) ? r.shop.sold : [] } : n.shop, daily: typeof r.daily === 'string' ? r.daily : '', tut: !!r.tut, set: { ...n.set, ...(r.set ?? {}) }, sk: box(r.sk, num) };
+}
+function box(r: Partial<SkillBox> | undefined, num: (v: unknown, d: number) => number): SkillBox {
+  const n = newBox(); if (!r || typeof r !== 'object') return n; // 舊存檔補發起始抽獎券
+  for (const [k, v] of Object.entries(r.own ?? {})) { const lv = Math.min(SK_MAX, Math.floor(num(v, 0))); if (isSkill(k) && lv > 0) n.own[k] = lv; }
+  for (const f of FRAMES) { const l = r.load?.[f]; if (Array.isArray(l)) for (let i = 0; i < SK_SLOTS; i++) { const id = l[i]; if (isSkill(id) && n.own[id] && !n.load[f].includes(id)) n.load[f][i] = id; } }
+  n.tix = Math.floor(num(r.tix, 0)); n.sr = Math.floor(num(r.sr, 0)); n.ur = Math.floor(num(r.ur, 0)); n.n = Math.floor(num(r.n, 0)); return n;
 }
 export const encode = (s: Save) => 'SF1.' + btoa(unescape(encodeURIComponent(JSON.stringify(s))));
 export function decode(t: string): Save | null { try { const c = t.trim(); return c.startsWith('SF1.') ? sanitize(JSON.parse(decodeURIComponent(escape(atob(c.slice(4)))))) : null; } catch { return null; } }

@@ -1,9 +1,9 @@
 import { clamp } from './math';
 
-export interface Actions { mx: number; my: number; lx: number; ly: number; right: boolean; left: boolean; shoulder: boolean; dash: boolean; jump: boolean; od: boolean; lock: boolean; swap: boolean; pause: boolean }
-export type Btn = 'right' | 'left' | 'shoulder' | 'dash' | 'jump' | 'od' | 'lock' | 'swap' | 'pause';
-const KEYS: Record<string, Btn> = { ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyQ: 'shoulder', KeyE: 'left', KeyF: 'od', KeyR: 'lock', Tab: 'swap', Escape: 'pause', KeyP: 'pause' };
-const PAD: [number, Btn][] = [[7, 'right'], [6, 'left'], [5, 'shoulder'], [4, 'dash'], [1, 'dash'], [0, 'jump'], [3, 'od'], [11, 'lock'], [2, 'swap'], [9, 'pause']];
+export interface Actions { mx: number; my: number; lx: number; ly: number; right: boolean; left: boolean; shoulder: boolean; dash: boolean; jump: boolean; od: boolean; lock: boolean; swap: boolean; pause: boolean; sk: [boolean, boolean, boolean] }
+export type Btn = 'right' | 'left' | 'shoulder' | 'dash' | 'jump' | 'od' | 'lock' | 'swap' | 'pause' | 'sk1' | 'sk2' | 'sk3';
+const KEYS: Record<string, Btn> = { ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyQ: 'shoulder', KeyE: 'left', KeyF: 'od', KeyR: 'lock', Tab: 'swap', Escape: 'pause', KeyP: 'pause', Digit1: 'sk1', Digit2: 'sk2', Digit3: 'sk3' };
+const PAD: [number, Btn][] = [[7, 'right'], [6, 'left'], [5, 'shoulder'], [4, 'dash'], [1, 'dash'], [0, 'jump'], [3, 'od'], [11, 'lock'], [2, 'swap'], [9, 'pause'], [14, 'sk1'], [12, 'sk2'], [15, 'sk3']];
 
 /** 點按後保留的毫秒數：冷卻快結束或低幀率時，提早按的一下也算數 */
 const KEEP: Partial<Record<Btn, number>> = { dash: 200, left: 150, shoulder: 170, right: 70, jump: 70 };
@@ -67,6 +67,6 @@ export class Input {
       const now = new Set<Btn>(); for (const [i, b] of PAD) if (g.buttons[i]?.pressed) now.add(b); for (const b of now) if (!this.padPrev.has(b)) { this.edge.add(b); if (KEEP[b]) this.keep.set(b, performance.now() + KEEP[b]); this.mode = 'pad'; } this.padPrev = now; this.padHeld = now;
     } else this.padHeld.clear();
     const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; } const now = performance.now(), h = (b: Btn) => this.held.has(b) || this.padHeld.has(b) || this.edge.has(b) || (this.keep.get(b) ?? 0) > now;
-    const a: Actions = { mx, my, lx, ly: invert ? -ly : ly, right: h('right'), left: h('left'), shoulder: h('shoulder'), dash: this.edge.has('dash') || (this.keep.get('dash') ?? 0) > now, jump: h('jump'), od: this.edge.has('od'), lock: this.edge.has('lock'), swap: this.edge.has('swap'), pause: this.edge.has('pause') }; this.edge.clear(); return a;
+    const a: Actions = { mx, my, lx, ly: invert ? -ly : ly, right: h('right'), left: h('left'), shoulder: h('shoulder'), dash: this.edge.has('dash') || (this.keep.get('dash') ?? 0) > now, jump: h('jump'), od: this.edge.has('od'), lock: this.edge.has('lock'), swap: this.edge.has('swap'), pause: this.edge.has('pause'), sk: [this.edge.has('sk1'), this.edge.has('sk2'), this.edge.has('sk3')] }; this.edge.clear(); return a;
   }
 }

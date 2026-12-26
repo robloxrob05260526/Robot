@@ -34,12 +34,15 @@ export class Post {
       gl_FragColor = vec4(clamp(1. - o*.24, 0., 1.), p.z, 0., 1.); }`, { z: { value: null }, px: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, pj: { value: new THREE.Vector2() } });
   private aoBlur = pass(`uniform sampler2D t; uniform vec2 px; void main(){ vec2 c = texture2D(t, vUv).rg; float s = 0., w = 0.; for (int x=-2;x<2;x++) for (int y=-2;y<2;y++) { vec2 q = texture2D(t, vUv + (vec2(float(x),float(y))+.5)*px).rg; float k = 1./(.02 + abs(q.g-c.g)/max(c.g,1.)*14.); s += q.r*k; w += k; } gl_FragColor = vec4(s/w, 0., 0., 1.); }`, { t: { value: null }, px: { value: new THREE.Vector2() } });
   private aoRt: THREE.WebGLRenderTarget[] = []; aoOn = true;
-  final = pass(`uniform sampler2D t, b, occ; uniform float aoK; uniform float bloom, time, ca, radial, sat, contrast, exposure, vig, flash, hurt, desat, glitch, fade; uniform vec3 lift, gain, flashCol;
+  final = pass(`uniform sampler2D t, b, occ; uniform float aoK; uniform float bloom, time, ca, radial, sat, contrast, exposure, vig, flash, hurt, desat, glitch, fade, dim, asp; uniform vec4 wv[2], lens; uniform vec3 lift, gain, flashCol;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
     vec3 aces(vec3 x){ const mat3 A=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777); const mat3 B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
       x = A*x; x = (x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(B*x,0.,1.); }
     void main(){
       vec2 uv = vUv, d = uv - .5;
+      // 震波折射（xy 中心、z 半徑、w 強度）與重力透鏡
+      for (int i=0;i<2;i++) if (wv[i].w > 0.) { vec2 q = (vUv-wv[i].xy)*vec2(asp,1.); float L = max(length(q),1e-4), b = (L-wv[i].z)/(.022+wv[i].z*.16); uv -= q/L/vec2(asp,1.)*exp(-b*b)*wv[i].w; }
+      if (lens.w > 0.) { vec2 q = (vUv-lens.xy)*vec2(asp,1.); float L = max(length(q),1e-4), z = lens.z; uv -= q/L/vec2(asp,1.)*min(L*.9, z*z*1.5/(L+z*.15))*smoothstep(z*6., z*1.2, L)*lens.w; }
       if (glitch > 0.) { float y = floor(uv.y*36.); float g = step(1.-glitch*.35, h(vec2(y, floor(time*24.)))); uv.x += (h(vec2(y, floor(time*31.)))-.5)*.09*g*glitch; }
       float r2 = dot(d,d); vec2 o = d*(ca + r2*ca*4.);
       vec3 c;
@@ -47,17 +50,17 @@ export class Post {
       else c = vec3(texture2D(t,uv-o).r, texture2D(t,uv).g, texture2D(t,uv+o).b);
       if (aoK > 0.) { float l = dot(c, vec3(.3,.6,.1)); c *= mix(1., mix(.28, 1., texture2D(occ, uv).r), aoK * smoothstep(3., 1., l)); }
       c += texture2D(b, uv).rgb * bloom;
-      c = aces(c * exposure * 1.55);
+      c = aces(c * exposure * 1.55 * (1.-dim));
       c = c*gain + lift*(1.-c); { float y = dot(c, vec3(.2126,.7152,.0722)); c *= mix(vec3(.985,1.,1.02), vec3(1.03,1.,.95), smoothstep(.05,.7,y)); } // 暗部偏冷、亮部偏暖的底片色調
       c = mix(vec3(dot(c, vec3(.2126,.7152,.0722))), c, sat*(1.-desat));
       c = mix(vec3(.42), c, contrast);
       c *= 1. - vig*smoothstep(.12,.62,r2);
       c = mix(c, vec3(.85,.05,.04), hurt*smoothstep(.06,.5,r2)*.75);
-      c = mix(c, flashCol, flash);
+      c = mix(c*(1.+flash*2.2), flashCol, flash*flash);
       c = pow(max(c, 0.), vec3(1./2.2));
       c += (h(vUv*vec2(931.,717.)+fract(time))-.5)*.022;
       gl_FragColor = vec4(c*fade, 1.);
-    }`, { t: { value: null }, b: { value: null }, occ: { value: null }, aoK: { value: 0 }, bloom: { value: 0.5 }, time: { value: 0 }, ca: { value: 0 }, radial: { value: 0 }, sat: { value: 1 }, contrast: { value: 1 }, exposure: { value: 1 }, vig: { value: 0.3 }, flash: { value: 0 }, flashCol: { value: new THREE.Color(1, 1, 1) }, hurt: { value: 0 }, desat: { value: 0 }, glitch: { value: 0 }, fade: { value: 1 }, lift: { value: new THREE.Color(0, 0, 0) }, gain: { value: new THREE.Color(1, 1, 1) } });
+    }`, { t: { value: null }, b: { value: null }, occ: { value: null }, aoK: { value: 0 }, bloom: { value: 0.5 }, time: { value: 0 }, ca: { value: 0 }, radial: { value: 0 }, sat: { value: 1 }, contrast: { value: 1 }, exposure: { value: 1 }, vig: { value: 0.3 }, flash: { value: 0 }, flashCol: { value: new THREE.Color(1, 1, 1) }, hurt: { value: 0 }, desat: { value: 0 }, glitch: { value: 0 }, fade: { value: 1 }, dim: { value: 0 }, asp: { value: 1 }, wv: { value: [new THREE.Vector4(), new THREE.Vector4()] }, lens: { value: new THREE.Vector4() }, lift: { value: new THREE.Color(0, 0, 0) }, gain: { value: new THREE.Color(1, 1, 1) } });
 
   bloomOn = true;
   constructor(private r: THREE.WebGLRenderer) { this.quad.frustumCulled = false; this.scene.add(this.quad); }

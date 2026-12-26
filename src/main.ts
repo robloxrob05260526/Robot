@@ -19,25 +19,25 @@ const REST: Actions = { mx: 0, my: 0, lx: 0, ly: 0, right: false, left: false, s
 
 /** 依版面決定機體要讓出多少空間給面板 */
 function layout() { const p = innerWidth / innerHeight < 0.9, w = innerWidth; if (view === 'title') hangar.frame(p ? 0 : 0.17, p ? 0.03 : 0); else if (view === 'hub') hangar.frame(p ? 0 : w > 900 ? -0.12 : -0.17, p ? -0.1 : 0.02); else hangar.frame(p ? 0 : -0.29, p ? -0.29 : 0); }
-function settings() { const s = save.set; if (stage.quality !== s.quality) stage.setQuality(s.quality); stage.autoRes = s.autoRes; audio.volumes(s.music, s.sfx); }
+function settings() { const s = save.set; if (stage.quality !== s.quality) stage.setQuality(s.quality); stage.autoRes = s.autoRes; audio.volumes(s.music, s.sfx); if (battle && hud) hud.place(); }
 const app: App = {
   get save() { return save; }, thumbs: null as unknown as Thumbs, view(v) { view = v; hangar.look(v); layout(); }, mech(f) { hangar.set(specOf(save), f); }, paintLive() { hangar.set(specOf(save)); }, commit() { store(save); }, settings, replace(s) { save = s; store(save); settings(); hangar.set(specOf(save), true); },
   sortie(o) { void start(o); }, full() { const d = document; if (d.fullscreenElement) void d.exitFullscreen(); else { try { void d.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => (screen.orientation as unknown as { lock?(o: string): Promise<void> }).lock?.('landscape').catch(() => {})).catch(() => ui.toast('這個瀏覽器不支援全螢幕')); } catch { ui.toast('這個瀏覽器不支援全螢幕'); } } },
-  resume() { if (!battle) return; battle.paused = false; input.reset(); input.active = true; if (input.mode === 'key') input.grab(); }, retreat() { if (battle) { battle.paused = false; battle.quit(); } }, restart() { if (cur) void start(cur); }, hangar() { home(); },
+  resume() { if (!battle) return; battle.paused = false; input.reset(); input.active = true; if (input.mode === 'key') input.grab(); }, retreat() { if (battle) { battle.paused = false; battle.quit(); } }, restart() { if (cur) void start(cur); }, hangar() { home(); }, keys(done) { hud.edit(save.set, () => { store(save); done(); }); },
 };
 function pause() { if (!battle || battle.paused || battle.state === 'end' || over) return; battle.paused = true; input.active = false; input.release(); input.reset(); audio.quiet(); ui.pause(cur?.kind === 'endless'); }
 function drop() { if (battle) { battle.dispose(); battle = null; scene = null; } hud.show(null); input.active = false; input.release(); }
 function home() { drop(); hangar.enter(); hangar.set(specOf(save)); ui.go('hub'); void audio.music('hangar'); }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function start(o: Sortie) {
-  if (loading) return; loading = true; cur = o; ui.closeAll(); const cfg = makeCfg(save, o), done = ui.briefing(cfg.title, cfg.en, cfg.goal, o.kind === 'mission' ? MISSIONS.find((m) => m.id === o.id)!.brief : ''), t0 = performance.now(); ui.hide(); void audio.music(''); audio.play('scan'); await wait(420); drop(); hangar.leave(); over = false;
+  if (loading) return; loading = true; cur = o; ui.closeAll(); const cfg = makeCfg(save, o), done = ui.briefing(cfg.title, cfg.en, cfg.goal, o.kind === 'mission' ? MISSIONS.find((m) => m.id === o.id)!.brief : '', o.kind === 'mission' ? `m${MISSIONS.findIndex((m) => m.id === o.id) + 1}` : o.kind === 'arena' ? { city: 'm1', desert: 'm5', snow: 'm9', orbit: 'm10' }[cfg.theme] : { city: 'm3', desert: 'm4', snow: 'm7', orbit: 'm11' }[cfg.theme]), t0 = performance.now(); ui.hide(); const pics = (['right', 'left', 'shoulder'] as const).map((k) => app.thumbs.url(equipped(save, k).id)) as [string, string, string]; void audio.music(''); audio.play('scan'); await wait(420); drop(); hangar.leave(); over = false;
   try {
     const sc = new THREE.Scene(), b = await Battle.create(stage, sc, cfg, save.set, {
       line: (l) => { hud.line(l); audio.play('radio', { v: 0.5 }); }, banner: (t, s, k) => hud.banner(t, s, k), toast: (t) => hud.toast(t), vibrate: (ms) => { if (save.set.vibrate) try { navigator.vibrate?.(ms); } catch { /* 不支援 */ } },
       buff: (pick) => { b.paused = true; input.active = false; input.release(); ui.buff((id) => { b.paused = false; input.reset(); input.active = true; if (input.mode === 'key') input.grab(); pick(id); }); },
       end: (r) => { if (over) return; over = true; input.active = false; input.release(); const w = settle(save, o, r); store(save); hud.show(null); ui.result(o, r, w); void audio.music('hangar'); },
     });
-    b.update(0.001, REST); stage.render(sc, 0); await wait(Math.max(0, 1300 - (performance.now() - t0))); scene = sc; battle = b; const n = (['right', 'left', 'shoulder'] as const).map((k) => PART[equipped(save, k).id]!.name) as [string, string, string]; hud.show(b, save.set, n); input.reset(); input.active = true; if (input.mode === 'key') input.grab();
+    b.update(0.001, REST); stage.render(sc, 0); await wait(Math.max(0, 1300 - (performance.now() - t0))); scene = sc; battle = b; const n = (['right', 'left', 'shoulder'] as const).map((k) => PART[equipped(save, k).id]!.name) as [string, string, string]; hud.show(b, save.set, n, pics); input.reset(); input.active = true; if (input.mode === 'key') input.grab();
   } catch (e) { console.error(e); home(); ui.toast('戰場載入失敗，請再試一次', true); } finally { loading = false; done(); }
 }
 let last = performance.now(), frames = 0;

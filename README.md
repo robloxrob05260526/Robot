@@ -28,6 +28,6 @@ npm run build    # 輸出到 dist/，可放上任何靜態空間
 | `src/mech` | 機體造型與動作 |
 | `src/render` | 渲染、後製、機庫 |
 | `src/ui`、`src/meta` | 介面、進度與獎勵 |
-| `tools` | 掃描材質加工（`npm run textures`）、配樂（`npm run music`）與字型裁切（`npm run fonts`，修改文字後要重跑）|
+| `tools` | 素材下載（`npm run assets`，約 560 MB，存於 `.cache`）、掃描模型減面（`npm run models`）、材質加工（`npm run textures`）、關卡圖與王牌肖像拍攝（`npm run art`，需先在 5199 埠開啟開發伺服器）、配樂（`npm run music`）與字型裁切（`npm run fonts`，修改文字後要重跑）|
 
 素材來源與授權見 [CREDITS.md](CREDITS.md)。

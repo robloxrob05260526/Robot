@@ -108,29 +108,3 @@ export function panelTextures() {
   panel = { map: tex(A, true), normal: tex(heightToNormal(H, 2.6)), rough: tex(R) };
   return panel;
 }
-
-/** 特效圖集 2×2：柔光、煙霧、火花、閃光星芒 */
-export function fxAtlas() {
-  const n = 512, k = n / 2, c = canvas(n), g = c.getContext('2d')!, r = seeded(9);
-  const glow = (x: number, y: number, s: number, stops: [number, number][]) => {
-    const gr = g.createRadialGradient(x, y, 0, x, y, s);
-    for (const [o, al] of stops) gr.addColorStop(o, `rgba(255,255,255,${al})`);
-    g.fillStyle = gr; g.fillRect(x - s, y - s, s * 2, s * 2);
-  };
-  glow(k / 2, k / 2, k / 2 - 2, [[0, 1], [0.12, 0.85], [0.35, 0.28], [0.7, 0.05], [1, 0]]);
-  g.save(); g.beginPath(); g.rect(k, 0, k, k); g.clip();
-  for (let i = 0; i < 64; i++) {
-    const t = r() * 6.28, d = Math.sqrt(r()) * k * 0.27;
-    glow(k * 1.5 + Math.cos(t) * d, k / 2 + Math.sin(t) * d, r.range(20, 52), [[0, r.range(0.1, 0.24)], [0.5, 0.08], [1, 0]]);
-  }
-  g.restore();
-  g.save(); g.translate(k / 2, k * 1.5); g.scale(1, 0.13); g.translate(-k / 2, -k * 1.5);
-  glow(k / 2, k * 1.5, k / 2 - 4, [[0, 1], [0.3, 0.9], [0.7, 0.25], [1, 0]]); g.restore();
-  glow(k * 1.5, k * 1.5, k * 0.24, [[0, 1], [0.3, 0.6], [1, 0]]);
-  for (let i = 0; i < 9; i++) {
-    g.save(); g.translate(k * 1.5, k * 1.5); g.rotate((i / 9) * 6.28 + r() * 0.5); g.scale(1, r.range(0.03, 0.08));
-    glow(0, 0, k * r.range(0.3, 0.49), [[0, 1], [0.4, 0.5], [1, 0]]); g.restore();
-  }
-  const t = tex(c, false, false); t.generateMipmaps = true;
-  return t;
-}

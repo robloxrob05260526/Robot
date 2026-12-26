@@ -2,14 +2,14 @@ import type { AffixKey, Item, Paint, Rarity, Slot } from '../data/parts.ts';
 import { AFFIX, MAX_LV, PART, PARTS, PAINTS, RARITY } from '../data/parts.ts';
 import type { Quality } from '../render/stage.ts';
 
-export interface Settings { quality: Quality; autoRes: boolean; music: number; sfx: number; sens: number; invert: boolean; shake: number; autoLock: boolean; autoFire: boolean; numbers: boolean; vibrate: boolean; lefty: boolean; btn: number }
+export interface Settings { quality: Quality; autoRes: boolean; music: number; sfx: number; sens: number; invert: boolean; shake: number; autoLock: boolean; autoFire: boolean; numbers: boolean; vibrate: boolean; lefty: boolean; btn: number; op: number; pad: Record<string, { x: number; y: number; s: number }> }
 export interface Save {
   v: 1; at: number; credits: number; alloy: number; chips: number; exp: number; lv: number; tp: number; items: Item[]; next: number; eq: Record<Slot, number>;
   presets: (Record<Slot, number> | null)[]; paint: Paint; talents: Record<string, number>; clear: Record<string, number>; arena: number; endless: number; score: number;
   stats: { kills: number; bosses: number; dodges: number; staggers: number; melee: number; sorties: number; wins: number; dmg: number; upgrades: number; time: number; ods: number }; ach: Record<string, 1>; shop: { day: string; items: Item[]; sold: number[] }; daily: string; tut: boolean; set: Settings;
 }
 const KEY = 'steel-firmament-save-v1';
-export const defaultSettings = (): Settings => ({ quality: 'medium', autoRes: true, music: 0.6, sfx: 0.85, sens: 1, invert: false, shake: 1, autoLock: true, autoFire: false, numbers: true, vibrate: true, lefty: false, btn: 1 });
+export const defaultSettings = (): Settings => ({ quality: 'medium', autoRes: true, music: 0.6, sfx: 0.85, sens: 1, invert: false, shake: 1, autoLock: true, autoFire: false, numbers: true, vibrate: true, lefty: false, btn: 1, op: 0.9, pad: {} });
 export function newSave(): Save {
   const base = ['h_van', 'c_van', 'a_van', 'l_van', 'b_van', 'g_van', 'r_rifle', 'w_blade', 's_missile'];
   const items: Item[] = base.map((id, i) => ({ uid: i + 1, id, lv: 0, rar: 0, aff: [] })), eq = {} as Record<Slot, number>;

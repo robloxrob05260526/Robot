@@ -1,0 +1,180 @@
+{
+ "ACHS": [
+  {
+   "id": "k50",
+   "name": "初試身手",
+   "desc": "累計擊破 50 架敵機",
+   "goal": 50,
+   "credits": 5000,
+   "chips": 2
+  },
+  {
+   "id": "k300",
+   "name": "獵殺者",
+   "desc": "累計擊破 300 架敵機",
+   "goal": 300,
+   "credits": 16000,
+   "chips": 6
+  },
+  {
+   "id": "k1000",
+   "name": "蒼穹死神",
+   "desc": "累計擊破 1000 架敵機",
+   "goal": 1000,
+   "credits": 50000,
+   "chips": 20
+  },
+  {
+   "id": "b1",
+   "name": "弒巨者",
+   "desc": "擊破 1 架首領機",
+   "goal": 1,
+   "credits": 6000,
+   "chips": 3
+  },
+  {
+   "id": "b10",
+   "name": "要塞終結者",
+   "desc": "擊破 10 架首領機",
+   "goal": 10,
+   "credits": 28000,
+   "chips": 12
+  },
+  {
+   "id": "dg",
+   "name": "幻影",
+   "desc": "累計 50 次極限閃避",
+   "goal": 50,
+   "credits": 12000,
+   "chips": 5
+  },
+  {
+   "id": "sg",
+   "name": "破勢",
+   "desc": "使敵機失衡 100 次",
+   "goal": 100,
+   "credits": 12000,
+   "chips": 5
+  },
+  {
+   "id": "od",
+   "name": "覺醒者",
+   "desc": "發動覺醒 30 次",
+   "goal": 30,
+   "credits": 12000,
+   "chips": 5
+  },
+  {
+   "id": "c4",
+   "name": "晴空突圍",
+   "desc": "通關 3 個任務",
+   "goal": 3,
+   "credits": 6000,
+   "chips": 3
+  },
+  {
+   "id": "c12",
+   "name": "零號協議",
+   "desc": "通關全部 12 個任務",
+   "goal": 12,
+   "credits": 40000,
+   "chips": 15
+  },
+  {
+   "id": "h12",
+   "name": "鋼鐵意志",
+   "desc": "困難難度通關 12 個任務",
+   "goal": 12,
+   "credits": 80000,
+   "chips": 30
+  },
+  {
+   "id": "n12",
+   "name": "夢魘終結",
+   "desc": "夢魘難度通關 12 個任務",
+   "goal": 12,
+   "credits": 200000,
+   "chips": 80
+  },
+  {
+   "id": "st",
+   "name": "完美主義",
+   "desc": "標準難度累計 36 顆星",
+   "goal": 36,
+   "credits": 40000,
+   "chips": 15
+  },
+  {
+   "id": "ar",
+   "name": "競技場之王",
+   "desc": "擊敗全部 8 位王牌",
+   "goal": 8,
+   "credits": 60000,
+   "chips": 25
+  },
+  {
+   "id": "en10",
+   "name": "防線不倒",
+   "desc": "無盡戰線完成 10 波",
+   "goal": 10,
+   "credits": 20000,
+   "chips": 8
+  },
+  {
+   "id": "en25",
+   "name": "永恆戰線",
+   "desc": "無盡戰線完成 25 波",
+   "goal": 25,
+   "credits": 90000,
+   "chips": 35
+  },
+  {
+   "id": "up",
+   "name": "改造狂",
+   "desc": "累計強化 60 次",
+   "goal": 60,
+   "credits": 20000,
+   "chips": 8
+  },
+  {
+   "id": "mx",
+   "name": "極限改造",
+   "desc": "將任一零件強化至 +10",
+   "goal": 10,
+   "credits": 30000,
+   "chips": 12
+  },
+  {
+   "id": "ur",
+   "name": "傳說駕臨",
+   "desc": "取得 1 件 UR 零件",
+   "goal": 1,
+   "credits": 20000,
+   "chips": 8
+  },
+  {
+   "id": "sk6",
+   "name": "戰術家",
+   "desc": "取得 6 種技能",
+   "goal": 6,
+   "credits": 8000,
+   "chips": 4
+  },
+  {
+   "id": "sk",
+   "name": "全技能制霸",
+   "desc": "取得全部 16 種技能",
+   "goal": 16,
+   "credits": 60000,
+   "chips": 25
+  },
+  {
+   "id": "lv",
+   "name": "王牌駕駛",
+   "desc": "駕駛員等級達到 20",
+   "goal": 20,
+   "credits": 30000,
+   "chips": 12
+  }
+ ]
+}

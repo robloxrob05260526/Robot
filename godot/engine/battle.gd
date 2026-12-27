@@ -39,7 +39,7 @@ func say(l: Array, delay := 0.0) -> void:
 func spawn(id: String, n: int) -> void:
 	for i in n: spawn_q.append({"id": id, "t": t + i * .35})
 func _born(id: String) -> void:
-	var e: Dictionary = DB.enemies[id]; var D: Dictionary = DB.diffs[int(cfg.diff)]; var k: float = 1 + wave * .17 if cfg.obj == "endless" else cfg.power; var bs: bool = e.get("boss", false); var solo: bool = bs or e.get("ace", false); var hp: float = e.hp * (.62 + k * .38 if solo else k) * (2.2 if e.get("ace", false) else 1.0) * D.hp; var dm: float = e.dmg * (.7 + .3 * k) * D.dmg; var u: Unit
+	var e: Dictionary = DB.enemies[id]; var D: Dictionary = DB.diffs[int(cfg.diff)]; var k: float = 1 + wave * .17 if cfg.obj == "endless" else cfg.power; var bs: bool = e.get("boss", false); var solo: bool = bs or e.get("ace", false); var hp: float = e.hp * (.62 + k * .38 if solo else k) * (3.1 if e.get("ace", false) else 1.7 if id == "b_kain" else 1.15 if bs else 1.0) * D.hp; var dm: float = e.dmg * (.7 + .3 * k) * D.dmg; var u: Unit
 	if e.kind == "mech": u = Mech.from_def(self, e, hp, dm, 1)
 	else: u = Machine.new().setup(self, 1, e, hp, dm)
 	u.phases = int(e.get("phases", 1)); var c := reactor.position if reactor else player.position; var s := arena.spot(48, 74, 13, c) if bs else arena.spot(50, 125, 9) if e.kind == "reactor" else arena.spot(45, 125, 7) if e.kind == "turret" else arena.spot(58, 100, 6, c); u.position = s
@@ -118,6 +118,7 @@ func blast(p: Vector3, rad: float, dm: float, imp: float, type: String, from: Un
 func _fly(dt: float) -> void:
 	var cnt := {"bullet": 0, "beam": 0, "orb": 0, "missile": 0}; var en := [foes(0), foes(1)]
 	for i in range(shots.size() - 1, -1, -1):
+		if not is_instance_valid(shots[i].own): shots[i].own = null
 		var s: Dictionary = shots[i]; var h := dt * (.05 if freeze > 0 and s.team == 1 else 1.0); s.t += h; s.life -= h; var p: Vector3 = s.p; var v: Vector3 = s.v; var dead: bool = s.life <= 0
 		if s.k == "missile":
 			var tg: Unit = s.target if is_instance_valid(s.target) else null
@@ -150,6 +151,7 @@ func _fly(dt: float) -> void:
 					if s.splash > 0: _boom(s, p, null)
 					else: fx.sparks(p, 2, Color(1, .8, .5), 12); fx.dust(p, 1, .6, 3)
 			s.p = n; p = n
+		if i >= shots.size(): return  # 首領倒下時會清掉所有彈體
 		if dead: shots[i] = shots[-1]; shots.pop_back(); continue
 		if s.k == "wave":
 			s.fxt -= dt

@@ -46,7 +46,7 @@ func clear() -> void: _mesh.clear(); _mat.clear(); _tex.clear()
 
 ## 依畫質套用解析度、抗鋸齒與陰影貼圖大小
 func apply() -> void:
-	quality = int(Sv.s.set.q); var v := get_tree().root; var px := DisplayServer.window_get_size(); var short := minf(px.x, px.y); var lim: float = [560.0, 760.0, 1200.0][quality]; v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = clampf(lim / maxf(short, 1), .4, 1.0); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]; RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 3072][quality], true)
+	quality = int(Sv.s.set.q); var v := get_tree().root; v.mesh_lod_threshold = [5.0, 2.5, 1.0][quality]; var px := DisplayServer.window_get_size(); var short := minf(px.x, px.y); var lim: float = [560.0, 760.0, 1200.0][quality]; v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = clampf(lim / maxf(short, 1), .4, 1.0); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]; RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 3072][quality], true)
 
 
 # ── 網頁版第二素材包 ──

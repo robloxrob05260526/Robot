@@ -101,7 +101,7 @@ func _city() -> void:
 			if j % 4 == 0: put("lamp", i * C + 13.6, k, 1, 1.2, 0.0); put("lamp", k, i * C + 13.6, 0, 1.2, 0.0)
 	_scatter(["jersey"], 26, 12, 130, 3, 1.2, 1.4, 0.0); _scatter(["barrier", "entry"], 9, 30, 125, 10, .8, 1.0, .85)
 func _ring(names: Array, n: int, r0: float, r1: float, s0: float, s1: float, dust := 0.0) -> void:
-	for i in n: var a := (i + rng.randf() * .7) / n * TAU; var r := rng.randf_range(r0, r1); var m := put(names[rng.randi() % names.size()], cos(a) * r, sin(a) * r, 0, rng.randf_range(s0, s1), 0.0, "body", dust); m.rotation.y = -a + PI / 2 + rng.randf_range(-.5, .5); m.position.y = -3
+	for i in n: var a := (i + rng.randf() * .7) / n * TAU; var r := rng.randf_range(r0, r1); var m := put(names[rng.randi() % names.size()], cos(a) * r, sin(a) * r, 0, rng.randf_range(s0, s1), 0.0, "body", dust); m.rotation.y = -a + PI / 2 + rng.randf_range(-.5, .5); m.position.y = -3; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func _desert() -> void:
 	for i in 6: var a := i * TAU / 6 + rng.randf(); var r := rng.randf_range(70, 128); put("ruins", cos(a) * r, sin(a) * r, rng.randi() % 4, rng.randf_range(.45, .8), .85, "r%d" % i, .5)
 	put("bunker", 66, -58, 0, 1.0, .9, "body", .4); put("hangar", -84, 74, 1, .5, .95, "body", .4); _scatter(["tanks", "silo"], 3, 60, 125, 22, .8, 1.0, .9, .3)

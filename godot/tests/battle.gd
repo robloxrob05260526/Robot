@@ -3,7 +3,7 @@ extends Node
 var B: Battle; var a := {}; var dir := ""; var shots := []; var tt := 0.0; var busy := false; var lim := 30.0; var sks := []; var nextsk := 4.0; var ms := 0; var fr := 0
 func _ready() -> void:
 	RenderingServer.render_loop_enabled = false  # 需搭配 --fixed-fps；沒有使用 GPU 粒子
-	Gfx.quality = 2; var A := OS.get_cmdline_user_args(); dir = A[0]; var id := A[1]; lim = float(A[2]); var o := {}
+	Gfx.quality = 2; Gfx.get_tree().root.mesh_lod_threshold = 2.5; var A := OS.get_cmdline_user_args(); dir = A[0]; var id := A[1]; lim = float(A[2]); var o := {}
 	for x in A.slice(3): o[x.split("=")[0]] = x.split("=")[1]
 	Sv.s = Sv.blank(); Sv.s.set.sfx = 0.0; Sv.s.set.music = 0.0; seed(int(o.get("seed", "1")))
 	if o.has("all"):
@@ -13,6 +13,16 @@ func _ready() -> void:
 	if o.has("skill"):
 		sks = Array(o.skill.split(","))
 		for i in mini(3, sks.size()): Sv.s.sk.own[sks[i]] = 3; Sv.s.sk.load[Sv.frame_of()][i] = sks[i]
+	if o.has("fit"):  # 依建議戰力準備裝備
+		var pw := 1.0
+		if id.begins_with("a"): pw = DB.arena[int(id.substr(1)) - 1].power * 1.1
+		for m: Dictionary in DB.missions:
+			if m.id == id: pw = m.power
+		var n := 0
+		while Sv.frame().power < Sv.rec_power(pw, 0) and n < 60:
+			for it: Dictionary in Sv.s.items: it.lv = mini(10, n / 4); it.rar = mini(3, n / 12)
+			n += 1
+		print("%s 戰力 %d／建議 %d（強化 %d）" % [id, Sv.frame().power, Sv.rec_power(pw, 0), Sv.s.items[0].lv])
 	if o.has("shots"): shots = Array(o.shots.split(",")).map(func(x: String) -> float: return float(x))
 	var so := {"kind": "mission", "id": id, "diff": 0} if id.begins_with("m") else {"kind": "arena", "i": int(id.substr(1)) - 1} if id.begins_with("a") else {"kind": "endless", "theme": id}
 	B = Battle.new(); add_child(B); B.setup(Sv.make_cfg(so)); B.ended.connect(func(r: Dictionary) -> void: print("END t=%.1f " % B.t, r); get_tree().quit()); B.banner.connect(func(t: String, s: String, _k: String) -> void: print("%.1f [%s/%s]" % [B.t, t, s])); B.buff_pick.connect(func() -> void: B.apply_buff("dmg"))
@@ -26,5 +36,5 @@ func bot() -> Dictionary:
 func _process(dt: float) -> void:
 	if busy: return
 	var t0 := Time.get_ticks_usec(); B.update(dt, bot()); ms += Time.get_ticks_usec() - t0; fr += 1
-	if shots.size() and B.t >= shots[0]: var n: float = shots.pop_front(); busy = true; B.paused = true; RenderingServer.render_loop_enabled = true; await get_tree().process_frame; await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%05.1f.png" % [dir, n]); RenderingServer.render_loop_enabled = false; B.paused = false; busy = false
+	if shots.size() and B.t >= shots[0]: var n: float = shots.pop_front(); busy = true; B.paused = true; RenderingServer.render_loop_enabled = true; await get_tree().process_frame; await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%05.1f.png" % [dir, n]); print("draws=%d tris=%d vram=%dMB" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576]); RenderingServer.render_loop_enabled = false; B.paused = false; busy = false
 	if B.t > lim: print("OUT t=%.1f hp=%d/%d foes=%d wave=%d kills=%d dealt=%d avg=%.2fms shots=%d" % [B.t, B.player.hp, B.player.max_hp, B.foes(0).size(), B.wave, B.kills, B.dealt, ms / 1000.0 / fr, B.shots.size()]); get_tree().quit()

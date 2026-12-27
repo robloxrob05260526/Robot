@@ -63,4 +63,10 @@ func _ended(r: Dictionary) -> void:
 	if over: return
 	over = true; pad.active = false; pad.release(); hud.stop(); var w := Sv.settle(cur, r); menu.result(cur, r, w); Au.music("hangar")
 func _process(dt: float) -> void:
-	if battle and not loading and not battle.paused: battle.update(minf(dt, .1), pad.read(dt))
+	if battle and not loading and not battle.paused: battle.update(minf(dt, .1), pad.read(dt)); _ease(dt)
+## 連續數秒跑不動就自動降一級畫質；玩家自己調過畫質後不再介入
+var _slow := 0.0
+func _ease(dt: float) -> void:
+	_slow = maxf(0, _slow + (dt if dt > 1 / 26.0 else -dt * 2))
+	if _slow < 5 or Gfx.quality == 0 or Sv.s.set.get("qset", false): return
+	_slow = 0.0; Sv.s.set.q = Gfx.quality - 1; Gfx.apply(); Sv.store(); hud.toast_ = "裝置較吃力，已自動調低畫質"; hud.toast_t = 3.0

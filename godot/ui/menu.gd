@@ -112,8 +112,9 @@ func p_title() -> void:
 func p_hub() -> void:
 	var s: Dictionary = Sv.s; var f := Sv.frame(); var nx := Sv.next_mission(); var dk := K.box(Color(.075, .09, .098, .84), K.LINE, 1, 14)
 	var pilot := K.panel(K.row([stat("等級", str(s.lv), K.AMB), K.col([K.row([K.text("機體戰力", 18, K.DIM), K.digits(K.fmt(f.power), 32)], 12), K.bar(float(s.exp) / Sv.exp_need(s.lv), K.AMB, 5)], 6)], 20), dk); (pilot.get_child(0).get_child(1) as Control).custom_minimum_size.x = 210
-	var ready: bool = s.daily != Sv.today() or DB.achs.any(Sv.can_claim); var fresh: bool = s.items.any(func(i: Dictionary) -> bool: return i.get("isNew", false)); var top: Control = K.row([pilot, K.grow(K.gap()), K.panel(wallet(), dk), K.btn(K.ic("full", 28), full, "dark"), K.btn(K.ic("gear", 28), func() -> void: go("set"), "dark")], 10)
-	if port: top = K.col([K.row([K.panel(wallet(), dk), K.grow(K.gap()), K.btn(K.ic("full", 28), full, "dark"), K.btn(K.ic("gear", 28), func() -> void: go("set"), "dark")], 10), K.row([pilot])], 10)
+	var ready: bool = s.daily != Sv.today() or DB.achs.any(Sv.can_claim); var fresh: bool = s.items.any(func(i: Dictionary) -> bool: return i.get("isNew", false)); var top: Control
+	if not port: top = K.row([pilot, K.grow(K.gap()), K.panel(wallet(), dk), K.btn(K.ic("full", 28), full, "dark"), K.btn(K.ic("gear", 28), func() -> void: go("set"), "dark")], 10)
+	else: top = K.col([K.row([K.panel(wallet(), dk), K.grow(K.gap()), K.btn(K.ic("full", 28), full, "dark"), K.btn(K.ic("gear", 28), func() -> void: go("set"), "dark")], 10), K.row([pilot])], 10)
 	page.add_child(top); top.set_anchors_and_offsets_preset(PRESET_TOP_WIDE); top.offset_left = 18 + ins.x; top.offset_right = -18 - ins.z; top.offset_top = 14 + ins.y
 	var tw := (W - 36 - 20) / 3 if port else 178.0; var g := K.grid([], 3, 10)
 	for x: Array in [["gear", "裝備", "p_" + str(Sv.worn("core").id), fresh], ["skill", "技能", "s_salvo", s.sk.tix > 0], ["shop", "商店", "p_" + str(Sv.worn("right").id), false], ["talent", "天賦", "p_" + str(Sv.worn("head").id), s.tp > 0], ["paint", "塗裝", "p_" + str(Sv.worn("arms").id), false], ["ach", "成就", "a8", ready]]: g.add_child(_tile(x[1], x[2], x[3], tw, go.bind(x[0])))

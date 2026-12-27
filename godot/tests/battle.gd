@@ -3,7 +3,7 @@ extends Node
 var B: Battle; var a := {}; var dir := ""; var shots := []; var tt := 0.0; var busy := false; var lim := 30.0; var sks := []; var nextsk := 4.0; var ms := 0; var fr := 0
 func _ready() -> void:
 	RenderingServer.render_loop_enabled = false  # 需搭配 --fixed-fps；沒有使用 GPU 粒子
-	var A := OS.get_cmdline_user_args(); dir = A[0]; var id := A[1]; lim = float(A[2]); var o := {}
+	Gfx.quality = 2; var A := OS.get_cmdline_user_args(); dir = A[0]; var id := A[1]; lim = float(A[2]); var o := {}
 	for x in A.slice(3): o[x.split("=")[0]] = x.split("=")[1]
 	Sv.s = Sv.blank(); Sv.s.set.sfx = 0.0; Sv.s.set.music = 0.0; seed(int(o.get("seed", "1")))
 	if o.has("all"):

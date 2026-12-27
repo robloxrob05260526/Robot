@@ -1,6 +1,6 @@
 // GPU 粒子：軌跡由頂點著色器依出生時間解析計算，CPU 只在生成時寫入一次
 shader_type spatial;
-render_mode unshaded, skip_vertex_transform, depth_draw_never, blend_premul_alpha, cull_disabled, shadows_disabled;
+render_mode unshaded, skip_vertex_transform, depth_draw_never, blend_premul_alpha, cull_disabled, shadows_disabled, fog_disabled;
 uniform sampler2D atlas : filter_linear_mipmap, repeat_disable;
 uniform float now = 0.0;
 uniform vec3 sun = vec3(1.0);

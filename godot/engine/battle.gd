@@ -445,12 +445,35 @@ func _control(a: Dictionary, real: float) -> void:
 	p.aim = aim; var m := aim - p.center(); c.face = atan2(m.x, m.z) if lock or c.right or c.left else cy; c.pitch = atan2(m.y, Vector2(m.x, m.z).length())
 	if opt.autoFire and play and lock and p.position.distance_to(lock.position) < w.get("range", 200) * .9 and arena.sees(p.center(), lock.center()): c.right = true
 	if play and a.od: overdrive()
+	if play and tut > 0: _tutor(a, real)
 	if play and a.cast >= 0: cast(a.cast)
 	if play and a.reload and p.right: p.reload(p.right)
 
 
+## 第一關的操作教學：做到了才換下一步；太久沒做到就略過，不會卡住
+var _tut_t := 0.0; var _tut_ok := 0.0
+func _tutor(a: Dictionary, real: float) -> void:
+	_tut_t += real; var ok := false
+	match tut:
+		1: ok = Vector2(a.mx, a.mz).length() > .5
+		2: ok = player.dash_t > 0
+		3: ok = a.right and lock != null
+		4: ok = a.left
+		5: ok = a.shoulder
+		6: ok = player.od_t > 0
+	if ok: _tut_ok += real if tut in [1, 3] else 9.0
+	if _tut_ok > 1.2 or _tut_t > (40.0 if tut == 6 else 14.0): tut = 0 if tut >= 6 else tut + 1; _tut_t = 0; _tut_ok = 0
+
+
+var cam_yaw := 0.0; var _cyw := 0.0
 func _camera(real: float) -> void:
-	var p := player; fov_kick = lerpf(fov_kick, 0, 1 - exp(-5 * real)); kick = lerpf(kick, 0, 1 - exp(-9 * real)); tr = maxf(0, tr - real * 1.5); zoom_t -= real; zoom = lerpf(zoom, zoom if zoom_t > 0 else 1.0, 1 - exp(-4 * real)); var yaw := cy; var pit := cp + kick; var dist := 15.5 + minf(4, p.vel.length() * .05) + (6.0 if lock and lock.h > 16 else 0.0); var focus := p.position + Vector3(0, 9.6, 0); var side := 3.2; dist *= zoom
+	if zoom_t <= 0: cam_yaw = 0.0
+	_cyw = lerpf(_cyw, cam_yaw, 1 - exp(-5 * real)); var p := player; fov_kick = lerpf(fov_kick, 0, 1 - exp(-5 * real)); kick = lerpf(kick, 0, 1 - exp(-9 * real)); tr = maxf(0, tr - real * 1.5); zoom_t -= real; zoom = lerpf(zoom, zoom if zoom_t > 0 else 1.0, 1 - exp(-4 * real)); var yaw := cy + _cyw; var pit := cp + kick; var dist := 15.5 + minf(4, p.vel.length() * .05) + (6.0 if lock and lock.h > 16 else 0.0); var focus := p.position + Vector3(0, 9.6, 0); var side := 3.2; var ta := get_viewport().get_visible_rect().size.aspect() < 1.0; dist *= zoom
+	if ta: side = 1.2; dist *= 1.35; focus.y += 1.5
 	if state == "intro": var k := smoothstep(0, 3.0, t); yaw += (1 - k) * 2.5; dist = lerpf(10, dist, k); pit = lerpf(.12, pit, k); side *= k
 	if state in ["end", "done"]: yaw += end_t * .22; dist += end_t * 1.4; pit = lerpf(pit, -.12, minf(1, end_t))
-	var f := Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)); var rt := Vector3(-cos(yaw), 0, sin(yaw)); cam_pos = cam_pos.lerp(focus, 1 - exp(-14 * real)); var o := cam_pos + rt * side; var L := arena.ray(o, -f, dist + 1); var at := o - f * maxf(3, minf(dist, L - 1)); at.y = maxf(1.2, at.y); var s := tr * tr; cam.global_position = at + Vector3(sin(t * 61), sin(t * 53 + 2), sin(t * 47 + 4)) * s * .9; cam.look_at(at + f * 30, Vector3.UP); cam.rotate_object_local(Vector3.BACK, sin(t * 40) * s * .03 - (p.rig.pose.side * .0006)); cam.fov = 58 + fov_kick + minf(6, p.vel.length() * .05)
+	var f := Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)); var rt := Vector3(-cos(yaw), 0, sin(yaw)); cam_pos = cam_pos.lerp(focus, 1 - exp(-14 * real)); var sg := signf(side) if side != 0 else 1.0; var o := cam_pos + rt * sg * minf(absf(side), maxf(0, arena.ray(cam_pos, rt * sg, absf(side) + 1.5) - 1.5)); var L := minf(arena.ray(o, -f, dist + 2), arena.ray(cam_pos, -f, dist + 2)); var at := o - f * maxf(3, minf(dist, L - 1.8))
+	for i in 6:
+		if not arena.inside(at - f * 1.2): break
+		at = at.lerp(o, .3)
+	at.y = maxf(1.2, at.y); var s := tr * tr; cam.global_position = at + Vector3(sin(t * 61), sin(t * 53 + 2), sin(t * 47 + 4)) * s * .9; cam.look_at(at + f * 30, Vector3.UP); cam.rotate_object_local(Vector3.BACK, sin(t * 40) * s * .03 - (p.rig.pose.side * .0006)); cam.fov = 58 + fov_kick + minf(6, p.vel.length() * .05)

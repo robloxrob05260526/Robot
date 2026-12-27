@@ -1,6 +1,6 @@
 // 塵土衝擊波（無彩色光圈）
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform vec3 col : source_color = vec3(0.7, 0.65, 0.55);
 uniform float k = 0.0;
 uniform float a = 1.0;

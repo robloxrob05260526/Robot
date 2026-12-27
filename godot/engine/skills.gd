@@ -21,7 +21,7 @@ func tick(dt: float) -> void:
 # ── 共用零件 ──
 func _mat(n: String) -> ShaderMaterial:
 	if not _sh.has(n): _sh[n] = load("res://shaders/%s.gdshader" % n)
-	var m := ShaderMaterial.new(); m.shader = _sh[n]; return m
+	var m := ShaderMaterial.new(); m.shader = _sh[n]; m.render_priority = -5 if n == "dome" else 0; return m  # 折射層先畫，光束與火焰才不會被蓋掉
 func _mesh(ms: Mesh, mat: Material, p: Vector3) -> MeshInstance3D: var m := MeshInstance3D.new(); m.mesh = ms; m.material_override = mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = p; add_child(m); return m
 func _sphere() -> Mesh: var s := SphereMesh.new(); s.radius = 1; s.height = 2; s.radial_segments = 40; s.rings = 20; return s
 func _fade(m: Node3D, life: float, fn: Callable) -> void: _fades.append({"m": m, "t": 0.0, "life": life, "fn": fn})
@@ -31,9 +31,9 @@ func dome(p: Vector3, r: float, life := .5, bend := .09) -> void:
 func crack(x: float, z: float, r: float, life := 7.0) -> void:
 	var mt := _mat("crack"); mt.set_shader_parameter("seed", randf() * 50); var pl := PlaneMesh.new(); pl.size = Vector2(2, 2); var m := _mesh(pl, mt, Vector3(x, .14, z)); m.scale = Vector3.ONE * r; _fade(m, life, func(k: float) -> void: mt.set_shader_parameter("heat", exp(-k * life * 1.1) * 1.4); mt.set_shader_parameter("fade", smoothstep(1.0, .7, k)))
 func bolt(a: Vector3, b: Vector3, w := .22, life := .16, jag := .14) -> void:
-	var n := maxi(4, int(a.distance_to(b) / 7)); var q := a; var L := a.distance_to(b) / n
+	var n := maxi(4, int(a.distance_to(b) / 3.6)); var q := a; var L := a.distance_to(b) / n
 	for i in n:
-		var e := b if i == n - 1 else a.lerp(b, float(i + 1) / n) + Fx.rnd(L * jag * 4); B.fx.beam(q, e, Color(.72, .85, 1), w, life); q = e
+		var e := b if i == n - 1 else a.lerp(b, float(i + 1) / n) + Fx.rnd(L * jag * 5); B.fx.beam(q, e, Color(.72, .85, 1), w, life); q = e
 		if i % 4 == 2: B.fx.beam(e, e + Fx.rnd(L * 1.4) + (b - a).normalized() * L, Color(.72, .85, 1), w * .5, life * .8)
 ## 隆起的石塊
 func rocks(p: Vector3, r: float, n: int) -> void:
@@ -70,7 +70,7 @@ func cast(id: String, lv: int) -> String:
 				while s.n < 13 and t > absf(s.n - 6) * .0 + s.n * .035: var q: Vector3 = pts[[6, 5, 7, 4, 8, 3, 9, 2, 10, 1, 11, 0, 12][s.n]]; fx.explode(q + Vector3(0, 1.5, 0), .9); fx.scorch(q.x, q.z, 6); Au.play("boom", q, .7); s.n += 1
 				var live := pts.slice(0, 13)
 				if t < 5.2:
-					for k in fx.n(dt * 75 + randf()): var q: Vector3 = live.pick_random() + Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5)); var hh := randf_range(1, 3.2); fx.p(q + Vector3(0, hh, 0), Vector3(0, randf_range(8, 15), 0), 4.5, 7.5, randf_range(.45, .8), Color(.3, .28, .26), Fx.BOOM, false, 0, .6)
+					for k in fx.n(dt * 75 + randf()): var q: Vector3 = live.pick_random() + Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5)); var hh := randf_range(1, 3.2); fx.p(q + Vector3(0, hh, 0), Vector3(0, randf_range(12, 21), 0), 5.5, 10, randf_range(.45, .8), Color(.3, .28, .26), Fx.BOOM, false, 0, .6)
 					if randf() < dt * 9: fx.smoke(live.pick_random() + Vector3(0, 9, 0), Vector3(0, 10, 0), 6, 16, 2.4, Color(.1, .09, .09), .5)
 					if randf() < dt * 14: fx.sparks(live.pick_random() + Vector3(0, 3, 0), 2, HOT, 16, Vector3.UP * 2)
 				s.acc += dt
@@ -102,14 +102,14 @@ func cast(id: String, lv: int) -> String:
 				for b: Node3D in bots: b.queue_free()
 				Au.play("equip")
 		"storm":
-			a.dur = 2.5; var N := 120; Au.play("reload")
+			a.dur = 2.5; B.zoom = 1.25; B.zoom_t = 2.4; B.cam_yaw = .36; var N := 120; Au.play("reload")
 			a.tick = func(_dt: float, t: float) -> void:
 				p.aim_r = .3; p.aim_l = .3 if p.left and p.left.w.kind != "melee" else 0.0; var l := B.foes(0).filter(func(e: Unit) -> bool: var q := e.position - p.position; return q.length() < 150 and absf(wrapf(atan2(q.x, q.z) - B.cy, -PI, PI)) < .8)
 				while s.n < N and t > s.n * 2.4 / N:
-					var i: int = s.n; var q := p.muzzle(["right", "shoulder", "shoulder"][i % 3], i / 3); var e: Unit = l.pick_random() if l.size() else null; var to := e.center() + e.vel * .16 + Fx.rnd(e.r * .7) if e else p.position + F * 90 + Fx.rnd(9); var v := (to - q).normalized(); B.shoot({"k": "bullet", "p": q, "v": v * 330, "life": .7, "dmg": U / N, "imp": 7.0, "type": "kin", "own": p, "team": 0, "splash": 0.0, "col": Color(1, .7, .38), "w": .36, "len": 8.0}); fx.p(q + v, v * 6, 1.3, 2.4, .05, HOT * 4.5, Fx.STAR); s.n += 1
+					var i: int = s.n; var q := p.muzzle(["right", "shoulder", "shoulder"][i % 3], i / 3); var e: Unit = l.pick_random() if l.size() else null; var to := e.center() + e.vel * .16 + Fx.rnd(e.r * .7) if e else p.position + F * 90 + Fx.rnd(9); var v := (to - q).normalized(); B.shoot({"k": "bullet", "p": q, "v": v * 330, "life": .7, "dmg": U / N, "imp": 7.0, "type": "kin", "own": p, "team": 0, "splash": 0.0, "col": Color(1, .7, .38), "w": .36, "len": 8.0}); fx.p(q + v, v * 6, 1.9, 3.4, .06, HOT * 4.5, Fx.STAR); fx.beam(q, q.lerp(to, randf_range(.6, 1)), HOT, .13, .07); fx.sparks(to, 2, HOT, 14); s.n += 1
 					if i % 3 == 0: fx.chunk(q - v * 2, Vector3(-F.z, 1.6, F.x) * 8 + Fx.rnd(2), Vector3(.14, .14, .5), 1.1, Color(.75, .55, .22)); Au.play("rifle2", null, .9); B.recoil(.16); p.rig.kick(true, .2)
 		"rail":
-			a.dur = 1.7; p.hold = 1.15; Au.play("charge", null, 1.3, .8); var dir := [F]
+			a.dur = 1.7; p.hold = 1.15; B.zoom = 1.3; B.zoom_t = 1.5; B.cam_yaw = .42; Au.play("charge", null, 1.3, .8); var dir := [F]
 			a.tick = func(dt: float, t: float) -> void:
 				if t > 1.0: return
 				var e := pick(400); var q := p.muzzle("right"); p.aim_r = .4
@@ -142,7 +142,7 @@ func cast(id: String, lv: int) -> String:
 		"blink":
 			var l := B.foes(0).filter(func(e: Unit) -> bool: return e.position.distance_to(p.position) < 110 and not e.solid)
 			if l.is_empty(): return "附近沒有敵機"
-			l.sort_custom(func(x: Unit, y: Unit) -> bool: return x == B.lock or (y != B.lock and x.position.distance_to(p.position) < y.position.distance_to(p.position))); l = l.slice(0, 4); a.dur = 1.9; p.hold = 1.75; p.inv = 1.9; B.white = .1; Au.play("subdrop"); var hits := []
+			l.sort_custom(func(x: Unit, y: Unit) -> bool: return x == B.lock or (y != B.lock and x.position.distance_to(p.position) < y.position.distance_to(p.position))); l = l.slice(0, 4); a.dur = 1.9; p.hold = 1.75; p.inv = 1.9; B.zoom = 1.75; B.zoom_t = 1.7; B.white = .1; Au.play("subdrop"); var hits := []
 			for i in 7:
 				a.seq.append([.12 + i * .15, func() -> void:
 					var L := l.filter(func(e: Variant) -> bool: return is_instance_valid(e) and e.alive)
@@ -183,16 +183,16 @@ func cast(id: String, lv: int) -> String:
 		"tempest":
 			a.dur = 5.4; Au.play("thunder"); Au.play("rain", null, .8); var e0 := B.arena.env.tonemap_exposure; var se := B.arena.sun.light_energy; var c0 := p.position
 			a.tick = func(dt: float, t: float) -> void:
-				var k := smoothstep(0, .6, t) * (1 - smoothstep(4.9, 5.4, t)); B.arena.env.tonemap_exposure = lerpf(e0, e0 * .62, k); B.arena.sun.light_energy = lerpf(se, se * .3, k)
-				if randf() < dt * 14: var an := randf() * TAU; fx.smoke(c0 + Vector3(cos(an) * randf() * 80, 58, sin(an) * randf() * 80), Vector3(randf_range(-6, 6), 0, randf_range(-6, 6)), 26, 46, 2.4, Color(.16, .17, .2), .7)
+				var k := smoothstep(0, .6, t) * (1 - smoothstep(4.9, 5.4, t)); B.arena.env.tonemap_exposure = lerpf(e0, e0 * .9, k); B.arena.sun.light_energy = lerpf(se, se * .6, k)
+				B.arena.sky_mat.set_shader_parameter("storm", k * .45); B.arena.env.fog_light_color = B.arena.look.haze.lerp(Color(.13, .15, .18), k)
 				for i in 2: fx.p(B.cam_pos + Vector3(randf_range(-30, 30), 26, randf_range(-30, 30)), Vector3(-4, -70, 0), .1, .1, .5, Color(.7, .78, .9) * .7, Fx.SPARK, true, .6)
 				s.acc += dt
 				if t > .5 and t < 5.1 and s.acc > .16:
 					s.acc = 0.0; var l := near(p.position, 75); var e: Unit = l.pick_random() if l.size() and randf() < .85 else null; var q := e.center() if e else p.position + Vector3(randf_range(-55, 55), 0, randf_range(-55, 55)); bolt(q + Vector3(randf_range(-14, 14), 60, randf_range(-14, 14)), q, .42, .2, .16); fx.p(q, Vector3.ZERO, 16, 6, .1, COLD * 5, Fx.FLARE); fx.light(q, COLD, 14, 60, .16); fx.sparks(q, 12, COLD, 36); fx.explode(q, .55); Au.play("thunder", q, 1, randf_range(.9, 1.3)); B.shake(.35, q); B.white = maxf(B.white, .05)
 					if e: hurt.call(e, 1.0 / 28, 60, "eng")
-			a.stop = func() -> void: B.arena.env.tonemap_exposure = e0; B.arena.sun.light_energy = se
+			a.stop = func() -> void: B.arena.env.tonemap_exposure = e0; B.arena.sun.light_energy = se; B.arena.sky_mat.set_shader_parameter("storm", 0.0); B.arena.env.fog_light_color = B.arena.look.haze
 		"vortex":
-			var g: Array = ground(150, 48); var c: Vector3 = g[1] + Vector3(0, 11, 0); a.dur = 3.9; Au.play("subdrop"); Au.play("charge", null, 1, .5); var mt := _mat("dome"); mt.set_shader_parameter("hole", 1.0); mt.set_shader_parameter("bend", .16); mt.set_shader_parameter("edge", 0.0); var m := _mesh(_sphere(), mt, c); var pl := PlaneMesh.new(); pl.size = Vector2(2, 2); var dm := _mat("disk"); var disk := _mesh(pl, dm, c); disk.rotation = Vector3(.35, 0, .2)
+			var g: Array = ground(150, 48); var c: Vector3 = g[1] + Vector3(0, 11, 0); a.dur = 3.9; Au.play("subdrop"); Au.play("charge", null, 1, .5); var mt := _mat("dome"); mt.set_shader_parameter("hole", 1.0); mt.set_shader_parameter("bend", .16); mt.set_shader_parameter("edge", 0.0); var m := _mesh(_sphere(), mt, c); var pl := PlaneMesh.new(); pl.size = Vector2(2, 2); var dm := _mat("disk"); var disk := _mesh(pl, dm, c); dm.render_priority = 2; disk.basis = Basis(Vector3.UP, B.cy) * Basis(Vector3.RIGHT, -.42) * Basis(Vector3.BACK, .16)
 			a.tick = func(dt: float, t: float) -> void:
 				var k := smoothstep(0, .5, t) * (1 - smoothstep(3.15, 3.35, t)); m.scale = Vector3.ONE * maxf(.05, 11 * k); disk.scale = Vector3.ONE * maxf(.05, 15 * k); dm.set_shader_parameter("now", t); dm.set_shader_parameter("k", k)
 				if t < 3.2:

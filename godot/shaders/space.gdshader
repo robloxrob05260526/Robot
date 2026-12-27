@@ -11,5 +11,5 @@ void sky() {
 		float z = sqrt(max(0.0, 1.0 - pow(ang / R, 2.0))); vec3 nn = normalize(d - e * b + 1e-5) * (ang / R) - e * z; vec3 q = nn * 3.0 + vec3(4.0, 1.0, 2.0); float land = smoothstep(0.47, 0.53, fb(q)); vec3 g = mix(vec3(0.02, 0.09, 0.22), mix(vec3(0.12, 0.17, 0.07), vec3(0.34, 0.27, 0.16), n(q * 3.0)), land);
 		float cl = smoothstep(0.42, 0.66, fb(q * vec3(1.6, 3.0, 1.6) + fb(q * 2.0))); g = mix(g, vec3(0.86), cl * 0.9); float li = clamp(dot(nn, L) * 1.1 + 0.25, 0.02, 1.0); c = g * li * 1.15; c = mix(c, vec3(0.25, 0.5, 0.95) * li, pow(1.0 - z, 3.0) * 0.8);
 	} else c += vec3(0.2, 0.45, 1.0) * exp(-rim * 26.0) * 0.75;
-	float s = max(dot(d, L), 0.0); c += sun_col * (smoothstep(0.9994, 0.9998, s) * 30.0 + pow(s, 300.0) * 0.8 + pow(s, 24.0) * 0.12); COLOR = c;
+	float s = max(dot(d, L), 0.0); c += sun_col * (smoothstep(0.9994, 0.9998, s) * 30.0 + pow(s, 300.0) * 0.8 + pow(s, 24.0) * 0.12); if (AT_CUBEMAP_PASS) c += mix(vec3(0.3, 0.34, 0.42), vec3(0.62, 0.68, 0.78), smoothstep(-0.4, 0.9, d.y)) * 0.85; COLOR = c;  // 反射用的補光，避免金屬變全黑
 }

@@ -5,9 +5,9 @@ const R := 150.0
 const LOOK := {
 	"city": {"sky": "city", "sun": Vector3(-46, 38, 0), "sun_c": Color(1, .95, .86), "e": 1.35, "amb": .62, "haze": Color(.66, .72, .78), "fog": .0011, "dust": Color(.56, .53, .49), "music": "battle1"},
 	"desert": {"sky": "desert", "sun": Vector3(-42, -50, 0), "sun_c": Color(1, .92, .78), "e": 1.5, "amb": .58, "haze": Color(.78, .68, .55), "fog": .0016, "dust": Color(.68, .54, .38), "music": "battle2"},
-	"snow": {"sky": "snow", "sun": Vector3(-34, 40, 0), "sun_c": Color(1, .95, .9), "e": 1.15, "amb": .6, "haze": Color(.74, .8, .87), "fog": .0021, "dust": Color(.86, .9, .95), "music": "battle1"},
+	"snow": {"sky": "snow", "sun": Vector3(-34, 40, 0), "sun_c": Color(1, .95, .9), "e": 1.05, "amb": .55, "haze": Color(.66, .73, .81), "fog": .0021, "dust": Color(.86, .9, .95), "music": "battle1"},
 	"orbit": {"sky": "", "sun": Vector3(-44, 25, 0), "sun_c": Color(1, .97, .93), "e": 1.7, "amb": 1.0, "haze": Color(.05, .06, .09), "fog": 0.0, "dust": Color(.5, .5, .52), "music": "orbit"}}
-var theme := ""; var look: Dictionary; var boxes := []; var rng := RandomNumberGenerator.new(); var env := Environment.new(); var sun := DirectionalLight3D.new(); var clear_r := 34.0
+var sky_mat: ShaderMaterial; var theme := ""; var look: Dictionary; var boxes := []; var rng := RandomNumberGenerator.new(); var env := Environment.new(); var sun := DirectionalLight3D.new(); var clear_r := 34.0
 
 
 func setup(t: String, sd: int) -> Arena:
@@ -25,8 +25,8 @@ func _light() -> void:
 	if look.sky != "":
 		sm.shader = load("res://shaders/sky.gdshader"); sm.set_shader_parameter("pano", load("res://assets/sky/%s.webp" % look.sky)); sm.set_shader_parameter("energy", .8); sm.set_shader_parameter("haze", look.haze); sm.set_shader_parameter("sun_col", look.sun_c)
 	else: sm.shader = load("res://shaders/space.gdshader")
-	sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_QUALITY if q else Sky.PROCESS_MODE_INCREMENTAL; env.background_mode = Environment.BG_SKY; env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if theme == "orbit" else Environment.AMBIENT_SOURCE_SKY; env.ambient_light_color = Color(.42, .5, .62); env.ambient_light_energy = look.amb; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = .92; env.tonemap_white = 5.0
+	sky_mat = sm; sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_QUALITY if q else Sky.PROCESS_MODE_INCREMENTAL; env.background_mode = Environment.BG_SKY; env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_color = Color(.42, .5, .62); env.ambient_light_energy = look.amb; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = .92; env.tonemap_white = 5.0
 	env.fog_enabled = look.fog > 0; env.fog_light_color = look.haze; env.fog_density = look.fog; env.fog_sky_affect = 0.0; env.fog_aerial_perspective = 0.0; env.fog_sun_scatter = .12
 	env.glow_enabled = q > 0; env.glow_intensity = .55; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.15; env.glow_strength = .9
 	env.adjustment_enabled = true; env.adjustment_saturation = .88; env.adjustment_contrast = 1.05

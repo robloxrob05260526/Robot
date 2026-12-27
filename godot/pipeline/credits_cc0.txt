@@ -1,0 +1,6 @@
+天空與環境光、地面與岩石掃描材質、掃描岩石／路燈／護欄／廢車模型：Poly Haven（polyhaven.com），CC0
+浪板、草地與漆面磨損材質：ambientCG（ambientcg.com），CC0
+音效：game-sound-effects（Kenney、OpenGameArt 作品），CC0；SFX Kit by Wyzowl，CC0
+字型：思源黑體 Noto Sans TC、Barlow Condensed，SIL Open Font License 1.1
+遊戲引擎：Godot Engine（godotengine.org），MIT License
+配樂、特效與程式：本專案原創

@@ -34,6 +34,10 @@ func toast(t: String, bad := false) -> void:
 
 
 func go(s: String) -> void:
+	if s == "gear" and not Gfx.full:
+		var l := K.text("", 26, K.AMB, true); var on := [true]; var close := modal("裝備素材下載中", [K.text("其餘機體的模型正在下載，完成後會自動開啟。", 22, K.INK, false, true), l]); l.tree_exited.connect(func() -> void: on[0] = false); await Gfx.wait_full(func(p: int) -> void: if on[0]: l.text = "%d%%" % p)
+		if not on[0]: return
+		close.call()
 	for sc in _all(page, "ScrollContainer"): _sc[screen + "/" + sc.name] = sc.scroll_vertical
 	var same := s == screen; screen = s; visible = true
 	for c in page.get_children(): page.remove_child(c); c.queue_free()

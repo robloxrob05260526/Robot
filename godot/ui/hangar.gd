@@ -22,12 +22,15 @@ func _init() -> void:
 func enter() -> void: cam.make_current()
 ## 依目前存檔重組機體；內容沒變就不動
 func fit(fx := false) -> void:
+	if not Gfx.can_build(Sv.s): return
 	var s := Sv.spec(); var k := JSON.stringify(s)
 	if k != _key:
 		if rig: rig.queue_free()
 		rig = Rig.new().setup(s); table.add_child(rig); _key = k; rig.on_step = func(_x: float) -> void: pass
 	if fx: flash = 1.0
-func repaint() -> void: rig.paint(Sv.s.paint, .92, .5); _key = ""
+func repaint() -> void:
+	if not rig: return
+	rig.paint(Sv.s.paint, .92, .5); _key = ""
 func look(v: String) -> void: view = v; _spin = 0.0
 func turn(dx: float) -> void: _spin += dx * .008; _idle = 0.0
 

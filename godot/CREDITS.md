@@ -19,7 +19,7 @@
 | scifi junk mecha | BloodRave9 | https://sketchfab.com/3d-models/3b90f63208e04eb8ab3de8be7edd3ab9 |
 | The titan mech 01 | Nooxy | https://sketchfab.com/3d-models/04a7c374461d4de4918ca25f46a7efcf |
 | Walker mech | Kai Xiang | https://sketchfab.com/3d-models/89bb80c437b74370b6c753d1e0a89c7f |
-| Yellow Heavy Robot 8K [Download] | 🌴𝓜𝓪𝓻𝓽𝓪𝓻𝓴🌴 | https://sketchfab.com/3d-models/8fe08c70a9e1479e8d35d47e68b15afc |
+| Yellow Heavy Robot 8K [Download] | Martark | https://sketchfab.com/3d-models/8fe08c70a9e1479e8d35d47e68b15afc |
 
 ## 武器、建築與場景模型（Sketchfab，CC BY 4.0，已修改）
 

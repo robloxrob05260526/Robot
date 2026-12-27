@@ -1,4 +1,4 @@
-extends Node
+class_name Main extends Node
 ## 遊戲外殼：整備場、選單、戰鬥與介面之間的切換
 
 var hangar: Hangar; var menu: Menu; var hud: Hud; var pad: Pad; var battle: Battle; var cur := {}; var loading := false; var over := false; var ui := CanvasLayer.new(); var _last := Vector2i.ZERO
@@ -8,10 +8,14 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false; get_tree().quit_on_go_back = false; get_tree().root.size_changed.connect(_fit); _fit(); Gfx.apply(); hangar = Hangar.new(); add_child(hangar); hangar.fit(); hangar.enter(); pad = Pad.new(); add_child(pad); add_child(ui); hud = Hud.new(pad); ui.add_child(hud); menu = Menu.new(hangar); ui.add_child(menu); menu.go("title"); Au.music("hangar")
 	menu.sortie.connect(start); menu.keys.connect(func(done: Callable) -> void: hud.edit_keys(done)); menu.resume.connect(resume); menu.restart.connect(func() -> void: start(cur)); menu.retreat.connect(func() -> void: battle.quit()); menu.home.connect(home); pad.pause.connect(pause); menu.resized.connect(func() -> void: hud.ins = menu.ins; hud.resize())
 	Sv.changed.connect(func() -> void: if menu.visible and not battle: hangar.fit())
+	Gfx.filled.connect(func() -> void: if not battle: hangar.fit())
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.sfReady&&window.sfReady()")
+## 螢幕密度（實際像素對獨立像素），小螢幕手機會放大介面
+static func dens() -> float:
+	var e := OS.get_environment("SF_DENS"); var k := float(e) if e else DisplayServer.screen_get_scale(); return k if k > 0 else 2.0
 ## 直式畫面改用直式的基準尺寸，字才不會縮得太小
 func _fit() -> void:
-	var s := DisplayServer.window_get_size(); var r := get_tree().root; var p := s.y > s.x; r.content_scale_size = Vector2i(720, 1180) if p else Vector2i(1180, 720)
+	var s := DisplayServer.window_get_size(); var r := get_tree().root; var p := s.y > s.x; var b := clampf(minf(s.x, s.y) / dens() / .58, 610, 720); r.content_scale_size = Vector2i(int(b), int(b * 1.64)) if p else Vector2i(int(b * 1.64), int(b))
 	if s != _last: _last = s; Gfx.apply()
 func _notification(w: int) -> void:
 	match w:
@@ -46,11 +50,13 @@ func start(o: Dictionary) -> void:
 	await get_tree().create_timer(.15).timeout
 	drop(); await get_tree().process_frame
 	if hangar.is_inside_tree(): remove_child(hangar)
-	await _need(cfg.theme); battle = Battle.new(); add_child(battle); move_child(battle, 0); battle.setup(cfg); battle.paused = true; battle.ended.connect(_ended); battle.buff_pick.connect(_buff); await get_tree().process_frame; battle.fx.warm(battle.cam) if battle.fx.has_method("warm") else null
+	await _need(o); battle = Battle.new(); add_child(battle); move_child(battle, 0); battle.setup(cfg); battle.paused = true; battle.ended.connect(_ended); battle.buff_pick.connect(_buff); await get_tree().process_frame; battle.fx.warm(battle.cam) if battle.fx.has_method("warm") else null
 	while Time.get_ticks_msec() - t0 < 1400: await get_tree().process_frame
 	br.queue_free(); menu.page.visible = true; menu.hide_all(); battle.paused = false; hud.start(battle); pad.reset(); pad.active = true; pad.grab(); loading = false
-## 網頁版把各戰場的貼圖分包，第一次進場才下載
-func _need(_theme: String) -> void: pass
+## 網頁版第一章只需要第一包素材；其他戰場等第二包下載完再進場
+func _need(o: Dictionary) -> void:
+	if Gfx.full or (o.kind == "mission" and o.id in ["m1", "m2", "m3"] and Gfx.can_build(Sv.s)): return
+	var l := K.text("", 26, K.AMB, true); menu.add_child(l); l.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); l.grow_horizontal = Control.GROW_DIRECTION_BEGIN; l.offset_top = 24; l.offset_right = -28; await Gfx.wait_full(func(p: int) -> void: l.text = "戰場素材下載中 %d%%" % p); l.queue_free()
 func _buff() -> void:
 	battle.paused = true; pad.active = false; pad.release(); menu.visible = true; menu.buff(func(id: String) -> void: battle.apply_buff(id); resume())
 func _ended(r: Dictionary) -> void:

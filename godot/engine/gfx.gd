@@ -3,6 +3,10 @@ extends Node
 
 const MECH := preload("res://shaders/mech.gdshader")
 var _mesh := {}; var _mat := {}; var _tex := {}
+signal filled
+const MORE := "res://assets/mech/kaino.glb"
+var full := not OS.has_feature("web") or ResourceLoader.exists(MORE)  ## 網頁版分兩包：第二包（其餘機體與戰場）由頁面在背景下載
+var _wt := 0.0
 var quality := 1  ## 0 流暢、1 平衡、2 極致
 
 
@@ -43,3 +47,26 @@ func clear() -> void: _mesh.clear(); _mat.clear(); _tex.clear()
 ## 依畫質套用解析度、抗鋸齒與陰影貼圖大小
 func apply() -> void:
 	quality = int(Sv.s.set.q); var v := get_tree().root; var px := DisplayServer.window_get_size(); var short := minf(px.x, px.y); var lim: float = [560.0, 760.0, 1200.0][quality]; v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = clampf(lim / maxf(short, 1), .4, 1.0); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]; RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 3072][quality], true)
+
+
+# ── 網頁版第二素材包 ──
+func _process(dt: float) -> void:
+	if full: set_process(false); return
+	_wt -= dt
+	if _wt > 0: return
+	_wt = .4
+	if int(more()) == 1 and ProjectSettings.load_resource_pack("/more.pck", false): full = true; JavaScriptBridge.eval("window.sfTaken&&window.sfTaken()"); filled.emit()
+## 下載進度，0 到 1；全部寫入完成才會是 1
+func more() -> float:
+	if full: return 1.0
+	var v: Variant = JavaScriptBridge.eval("window.sfMore||0"); return float(v) if v != null else 0.0
+## 等到第二包就緒；tell 會收到百分比
+func wait_full(tell: Callable) -> void:
+	while not full: tell.call(int(more() * 100)); await get_tree().create_timer(.2).timeout
+## 只靠第一包能不能組出這份裝備
+func can_build(sv: Dictionary) -> bool:
+	if full: return true
+	for sl in ["head", "core", "arms", "legs", "booster", "generator", "right", "left", "shoulder"]:
+		var it: Dictionary = Sv.worn(sl, sv)
+		if it and DB.parts[it.id].series != "vanguard": return false
+	return true

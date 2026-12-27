@@ -14,7 +14,7 @@ var active := false; var mode := "touch" if DisplayServer.is_touchscreen_availab
 
 
 func place(w: float, h: float, ins: Vector4) -> void:
-	W = w; H = h; var S: Dictionary = Sv.s.set; var win := Vector2(DisplayServer.window_get_size()); var sc := DisplayServer.screen_get_scale(); U = clampf(w / maxf(win.x, 1) * (sc if sc > 0 else 2.0), 1.0, minf(w, h) / 330); var k: float = U * S.btn
+	W = w; H = h; var S: Dictionary = Sv.s.set; var win := Vector2(DisplayServer.window_get_size()); U = clampf(w / maxf(win.x, 1) * Main.dens(), 1.0, minf(w, h) / (420 if h > w else 440)); var k: float = U * S.btn
 	for b: String in LAY:
 		var d: Array = LAY[b]; var c: Variant = S.pos.get(b); var x: float = c.x if c else d[0]; var y: float = c.y if c else d[1]; var s: float = d[2] * (clampf(c.s, .6, 1.8) if c else 1.0); pads[b] = {"p": Vector2(ins.x + x * k if S.lefty else w - ins.z - x * k, h - ins.w - y * k), "r": maxf(20 * U, s * k / 2)}
 func grab() -> void:

@@ -1,5 +1,5 @@
 """由素材資料庫產生 CREDITS（data/credits.txt 與 repo 的 CREDITS.md）。用法：python3 -I pipeline/credits.py <mechs.json> <props.json>"""
-import json, re, os, sys
+import json, re, os, sys, unicodedata
 H = os.path.dirname(os.path.abspath(__file__)); M = {}
 for f in sys.argv[1:]:
     for d in json.load(open(f)): M[d["uid"]] = d
@@ -13,7 +13,7 @@ txt, md = [], ["# 素材來源與授權", "", "以下素材皆允許商業使用
 for t, fn in (("機體模型", "specs"), ("武器、建築與場景模型", "props")):
     R = rows(fn); txt.append(f"【{t}】Sketchfab，CC BY 4.0，已修改"); md += [f"## {t}（Sketchfab，CC BY 4.0，已修改）", "", "| 模型 | 作者 | 來源 |", "| --- | --- | --- |"]
     for d in R:
-        n = re.sub(r"\s+", " ", d["name"]).replace("|", "/"); u = d["user"].replace("|", "/")
+        n = re.sub(r"\s+", " ", d["name"]).replace("|", "/"); u = unicodedata.normalize("NFKC", d["user"]).replace("|", "/").strip("\U0001f334 ")
         txt.append(f"{n}／{u}\n{d['url']}"); md.append(f"| {n} | {u} | {d['url']} |")
     txt.append(""); md.append("")
 txt.append("CC BY 4.0 授權條款：https://creativecommons.org/licenses/by/4.0/\n\n【其他素材】\n" + CC0); md += ["## 其他素材", ""] + ["- " + l for l in CC0.splitlines()] + [""]

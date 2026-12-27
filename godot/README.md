@@ -1,0 +1,30 @@
+# 鋼穹：零號協議（Godot 版）
+
+Godot 4.7.1、GDScript、相容渲染器（OpenGL ES 3），同一份專案輸出網頁與 Android。
+
+| 路徑 | 內容 |
+| --- | --- |
+| `engine/` | 遊戲框架：機體骨架與步行 IK（`rig`）、單位與機甲（`unit`、`mech`、`machine`）、戰鬥（`battle`）、AI、技能、粒子特效（`fx`）、戰場生成（`arena`）、材質與畫質（`gfx`）、存檔與養成（`save`） |
+| `shaders/` | 機體塗裝磨損、地面、天空、光束、衝擊、爆煙等著色器 |
+| `ui/` | 整備場、選單、戰鬥介面、輸入（觸控、鍵鼠、手把）、抽獎演出 |
+| `assets/`、`data/` | 模型、貼圖、音訊；零件、關卡、技能數值與授權清單 |
+| `pipeline/` | 模型拆件與貼圖烘焙、匯入設定、字型裁切、匯出設定、網頁打包 |
+| `tests/` | 自動對戰（`battle`）、介面截圖（`ui`）、技能截圖（`skills`）、編譯檢查（`check`） |
+
+## 輸出
+
+先把專案複製到另一個資料夾再處理，免得壓縮設定蓋掉開發用的匯入設定。
+
+```bash
+python3 pipeline/imports.py release         # 貼圖改用 Basis Universal
+python3 pipeline/fonts.py <複本>            # 需要 pip install fonttools
+python3 pipeline/presets.py <複本> <keystore>
+godot --headless --path <複本> --import
+godot --headless --path <複本> --export-release base build/web/index.html
+godot --headless --path <複本> --export-pack more build/web/more.pck
+python3 pipeline/web.py <複本>/build/web <輸出> web/boot.jpg
+```
+
+自動對戰：`godot --headless --path . --fixed-fps 60 res://tests/battle.tscn -- /tmp/x m6 400 fit=1 seed=2`
+
+素材來源與作者見 `CREDITS.md`。

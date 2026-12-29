@@ -1,6 +1,6 @@
 # 鋼穹：零號協議（Godot 版）
 
-Godot 4.7.1、GDScript、相容渲染器（OpenGL ES 3），同一份專案輸出網頁與 Android。
+Godot 4.7.1、GDScript、相容渲染器（OpenGL ES 3），同一份專案輸出網頁、Android 與 Windows。
 
 | 路徑 | 內容 |
 | --- | --- |
@@ -26,5 +26,11 @@ python3 pipeline/web.py <複本>/build/web <輸出> web/boot.jpg
 ```
 
 自動對戰：`godot --headless --path . --fixed-fps 60 res://tests/battle.tscn -- /tmp/x m6 400 fit=1 seed=2`
+
+Android 與 Windows 用 `--export-release android <apk>`、`--export-release windows <exe>`。
+
+特效圖集由 `pipeline/fx_atlas.py` 產生；`fx_*` 貼圖是預乘透明，匯入時不可開啟 `fix_alpha_border`，否則煙塵會有亮邊。
+
+操控測試（真實鍵鼠事件）：`godot --path . --fixed-fps 60 res://tests/drive.tscn`
 
 素材來源與作者見 `CREDITS.md`。

@@ -1,4 +1,4 @@
-"""產生 export_presets.cfg：base（網頁第一包）、more（第二包）、android（整包）。用法：presets.py <專案資料夾> [debug.keystore]"""
+"""產生 export_presets.cfg：base（網頁第一包）、more（第二包）、android、windows（整包）。用法：presets.py <專案資料夾> [debug.keystore]"""
 import glob, os, sys
 D = sys.argv[1]; KS = sys.argv[2] if len(sys.argv) > 2 else ""
 MORE = [f"assets/mech/{m}*" for m in "walker kaino samurai alien sniper heavy missiler elite shogun titanx sentinel".split()] + [f"assets/prop/{p}*" for p in "rock1 rock2 rock3 cliff1 cliff2 butte tank. tank_".split()] + [f"assets/tex/{t}*" for t in "sand rock snow".split()] + ["assets/sky/desert*", "assets/sky/snow*", "assets/music/battle2*", "assets/music/orbit*"]
@@ -26,8 +26,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=1
-version/name="2.0.0"
+version/code=2
+version/name="2.1.0"
 package/unique_name="com.steelfirmament.zero"
 package/name="鋼穹：零號協議"
 package/signed=true
@@ -45,5 +45,12 @@ keystore/debug_user="androiddebugkey"
 keystore/debug_password="android"
 permissions/vibrate=true
 '''
-open(f"{D}/export_presets.cfg", "w").write(preset(0, "base", "Web", "all_resources", SKIP + files, opt=web) + "\n" + preset(1, "more", "Web", "resources", SKIP, 'export_files=PackedStringArray(' + ", ".join(f'"res://{f}"' for f in files) + ")\n", web, "") + "\n" + preset(2, "android", "Android", "all_resources", SKIP, opt=andr))
+win = '''binary_format/embed_pck=true
+binary_format/architecture="x86_64"
+texture_format/s3tc_bptc=true
+texture_format/etc2_astc=false
+debug/export_console_wrapper=0
+application/modify_resources=false
+'''
+open(f"{D}/export_presets.cfg", "w").write(preset(0, "base", "Web", "all_resources", SKIP + files, opt=web) + "\n" + preset(1, "more", "Web", "resources", SKIP, 'export_files=PackedStringArray(' + ", ".join(f'"res://{f}"' for f in files) + ")\n", web, "") + "\n" + preset(2, "android", "Android", "all_resources", SKIP, opt=andr) + "\n" + preset(3, "windows", "Windows Desktop", "all_resources", SKIP, opt=win))
 print(len(files), "檔放進第二包")

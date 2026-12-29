@@ -374,11 +374,38 @@ func set_rows(in_battle := false) -> Array:
 		var b := K.btn("開" if S[k] else "關", func() -> void: pass, "on" if S[k] else "", false, 21); b.custom_minimum_size.x = 84; b.pressed.connect(func() -> void: S[k] = not S[k]; (b.box_.get_child(0) as Label).text = "開" if S[k] else "關"; K.skin(b, "on" if S[k] else ""); Sv.store()); return K.row([K.grow(K.col([K.text(t, 22), K.text(d, 18, K.DIM)] if d else [K.text(t, 22)], 0)), b], 12)
 	var q := K.row([], 8); var qs := []
 	for i in 3: var b := K.btn(["流暢", "平衡", "極致"][i], func() -> void: pass, "on" if int(S.q) == i else "", false, 22); qs.append(b); q.add_child(K.grow(b)); b.pressed.connect(func() -> void: S.q = i; S.qset = true; Gfx.quality = i; Sv.store(); Gfx.apply(); for j in 3: K.skin(qs[j], "on" if j == i else ""))
-	return [h2("畫質"), q, note("畫面不順時選「流暢」。陰影、粒子密度與解析度會一起調整%s。" % ("，部分項目下一場戰鬥才生效" if in_battle else "")), h2("聲音"), rng.call("音樂", "music", 0, 1), rng.call("音效", "sfx", 0, 1), h2("操作"), rng.call("視角靈敏度", "sens", .3, 2.5), rng.call("鏡頭震動", "shake", 0, 1.5), tg.call("自動瞄準鎖定", "autoLock", "準星靠近敵機時自動追蹤"), tg.call("自動射擊", "autoFire", "鎖定完成後右手武器自動開火"), tg.call("上下反轉", "invert"), tg.call("傷害數字", "numbers"), h2("觸控按鍵"), K.row([K.btn("調整按鍵位置", func() -> void: var was := visible; visible = false; modals.visible = false; keys.emit(func() -> void: visible = was; modals.visible = true), "pri")]), rng.call("整體大小", "btn", .8, 1.3), rng.call("不透明度", "op", .4, 1), tg.call("左右手互換", "lefty", "搖桿與攻擊鍵對調"), tg.call("震動回饋", "vibrate", "按下技能鍵時輕震")]
+	return [h2("畫質"), q, note("畫面不順時選「流暢」。陰影、粒子密度與解析度會一起調整%s。" % ("，部分項目下一場戰鬥才生效" if in_battle else "")), h2("聲音"), rng.call("音樂", "music", 0, 1), rng.call("音效", "sfx", 0, 1), h2("操作"), rng.call("視角靈敏度", "sens", .3, 2.5), rng.call("鏡頭震動", "shake", 0, 1.5), tg.call("自動瞄準鎖定", "autoLock", "準星靠近敵機時自動追蹤"), tg.call("自動射擊", "autoFire", "鎖定完成後右手武器自動開火"), tg.call("上下反轉", "invert"), tg.call("傷害數字", "numbers"), _cockpit(S), h2("電腦與手把"), K.flow([K.btn("鍵盤滑鼠設定", key_page), K.btn("手把對照", pad_page), K.btn("全螢幕切換", Main.full)], 8), h2("觸控按鍵"), K.row([K.btn("調整按鍵位置", func() -> void: var was := visible; visible = false; modals.visible = false; keys.emit(func() -> void: visible = was; modals.visible = true), "pri")]), rng.call("整體大小", "btn", .8, 1.3), rng.call("不透明度", "op", .4, 1), tg.call("左右手互換", "lefty", "搖桿與攻擊鍵對調"), tg.call("震動回饋", "vibrate", "按下技能鍵時輕震")]
+func _cockpit(S: Dictionary) -> Control:
+	var b := K.btn("駕駛艙" if int(S.view) == 1 else "機體後方", func() -> void: pass, "", false, 21); b.pressed.connect(func() -> void: S.view = 1 - int(S.view); (b.box_.get_child(0) as Label).text = "駕駛艙" if S.view == 1 else "機體後方"; Sv.store()); return K.row([K.grow(K.col([K.text("視角", 22), K.text("戰鬥中也能隨時切換", 18, K.DIM)], 0)), b], 12)
+## 鍵盤滑鼠設定：點一格後按下新的鍵；與其他動作重複時兩邊互換
+var _wait := ""; var _wb: K.Tap
+func key_page() -> void:
+	var g := K.grid([], 1 if port else 2, 8); g.add_theme_constant_override("h_separation", 26); var bs := {}; var show_ := func() -> void:
+		for a: String in bs: (bs[a].box_.get_child(0) as Label).text = Pad.key_of(a); K.skin(bs[a], "")
+	for a: String in Pad.ACT:
+		var b := K.btn(Pad.key_of(a), func() -> void: pass, "", false, 21); b.custom_minimum_size.x = 160; bs[a] = b; b.pressed.connect(func() -> void: show_.call(); _wait = a; _wb = b; (b.box_.get_child(0) as Label).text = "按下新的鍵"; K.skin(b, "on"), CONNECT_DEFERRED); g.add_child(K.grow(K.row([K.grow(K.text(Pad.ACT[a], 21)), b], 8)))
+	_shown = show_; var sl: Dictionary = Sv.s.set; modal("鍵盤滑鼠設定", [note("點一下動作再按想要的鍵或滑鼠鍵。滾輪可換目標，Esc 暫停，F11 全螢幕。"), g, K.flow([K.btn("還原預設", func() -> void: sl.keys = {}; Pad.rebind(); Sv.store(); show_.call())], 8)], false, 900)
+var _shown: Callable
+func _input(e: InputEvent) -> void:
+	if _wait == "" or not is_instance_valid(_wb) or not _wb.is_visible_in_tree(): _wait = ""; return
+	var c := 0
+	if e is InputEventKey and e.pressed and not e.echo: c = e.physical_keycode if e.physical_keycode else e.keycode
+	elif e is InputEventMouseButton and e.pressed and e.button_index not in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and e.device != InputEvent.DEVICE_ID_EMULATION: c = -e.button_index
+	if c == 0: return
+	get_viewport().set_input_as_handled(); var a := _wait; _wait = ""
+	if c not in [KEY_ESCAPE, KEY_F11, KEY_P]:
+		var k: Dictionary = Sv.s.set.get_or_add("keys", {}); var old: int = Pad.bind_of(a)[0]
+		for x: String in Pad.BIND:
+			if x != a and c in Pad.bind_of(x): k[x] = old
+		k[a] = c; Pad.rebind(); Sv.store()
+	_shown.call()
+func pad_page() -> void:
+	var g := K.grid([], 1 if port else 2, 6); g.add_theme_constant_override("h_separation", 30)
+	for x: Array in [["左搖桿", "移動（輕推為步行）"], ["右搖桿", "視角"], ["RT", "右手武器"], ["LT", "左手武器"], ["RB", "肩部武器"], ["LB / B", "瞬衝"], ["A", "升空"], ["X / 右搖桿按下", "換目標"], ["Y", "覺醒／必殺"], ["十字鍵 ← ↑ →", "技能 1 2 3"], ["十字鍵 ↓", "裝填"], ["View", "駕駛艙視角"], ["Menu", "暫停"]]: g.add_child(K.grow(K.row([K.grow(K.text(x[0], 21, K.AMB, true)), K.text(x[1], 21)])))
+	modal("手把對照", [note("支援 Xbox、PlayStation 等標準手把，會隨腳步、開火與受擊震動。"), g], false, 860)
 func p_set() -> void:
-	var ed := LineEdit.new(); ed.placeholder_text = "貼上存檔代碼"; ed.custom_minimum_size.y = 56; var kg := K.grid([], 2, 6); kg.add_theme_constant_override("h_separation", 30)
-	for x: Array in [["WASD", "移動"], ["Shift", "瞬衝"], ["空白鍵", "升空"], ["左鍵", "右手武器"], ["右鍵 / E", "左手武器"], ["Q", "肩部武器"], ["1 / 2 / 3", "技能"], ["F", "覺醒"], ["R", "鎖定"], ["Tab", "切換目標"], ["Esc", "暫停"]]: kg.add_child(K.grow(K.row([K.grow(K.text(x[0], 21, K.AMB, true)), K.text(x[1], 21)])))
-	panel("設定", K.col(set_rows() + [h2("電腦操作"), kg, note("也支援 Xbox、PlayStation 等標準手把。"), h2("存檔"), note("進度會自動儲存在這台裝置。換裝置時用存檔代碼搬移，舊版網頁遊戲的代碼也能讀取。"), ed, K.flow([K.btn("產生代碼", func() -> void: ed.text = Sv.encode(); DisplayServer.clipboard_set(ed.text); ed.select_all(); toast("存檔代碼已複製")), K.btn("貼上", func() -> void: ed.text = DisplayServer.clipboard_get()), K.sure("讀取代碼", "會覆蓋目前進度，再點一次", func() -> void:
+	var ed := LineEdit.new(); ed.placeholder_text = "貼上存檔代碼"; ed.custom_minimum_size.y = 56
+	panel("設定", K.col(set_rows() + [h2("存檔"), note("進度會自動儲存在這台裝置。換裝置時用存檔代碼搬移，舊版網頁遊戲的代碼也能讀取。"), ed, K.flow([K.btn("產生代碼", func() -> void: ed.text = Sv.encode(); DisplayServer.clipboard_set(ed.text); ed.select_all(); toast("存檔代碼已複製")), K.btn("貼上", func() -> void: ed.text = DisplayServer.clipboard_get()), K.sure("讀取代碼", "會覆蓋目前進度，再點一次", func() -> void:
 		var n := Sv.decode(ed.text)
 		if n.is_empty(): toast("代碼無效，請確認完整貼上", true); return
 		Sv.s = n; Sv.store(); hangar.fit(true); go("hub"); toast("已讀取存檔")), K.sure("重新開始", "會清除全部進度，再點一次", func() -> void: var n := Sv.blank(); n.set = Sv.s.set; Sv.s = n; Sv.store(); hangar.fit(true); go("title")), K.btn("素材與授權", _credits)], 8)], 12))

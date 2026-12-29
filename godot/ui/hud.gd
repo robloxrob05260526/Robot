@@ -2,7 +2,7 @@ class_name Hud extends Control
 ## 戰鬥介面：全部畫在同一層，包含觸控按鍵、準星、敵機標記、傷害數字、雷達與字卡
 
 const SPEAKER := {"芮娜": Color("a9d3ea"), "莉雅": Color("a5dcb6"), "凱因": Color("ff8a6e"), "賽拉芙": Color("d9c2f2"), "奧丁指揮部": Color("f0bd6c")}
-const TUT := {1: ["WASD 移動，滑鼠轉動視角", "左半邊按住拖曳移動，右半邊拖曳視角", "左搖桿移動，右搖桿視角"], 2: ["按 Shift 瞬衝，可閃避攻擊", "點「瞬衝」閃避，配合左手搖桿決定方向", "按 LB 瞬衝閃避"], 3: ["按住左鍵射擊，瞄準框會自動鎖定", "按住「射擊」不放，同一根手指拖曳就能瞄準", "按住 RT 射擊"], 4: ["按右鍵近戰突進斬", "按「近戰」突進斬擊", "按 LT 近戰"], 5: ["按 Q 發射肩部武器", "按「肩砲」發射肩部武器", "按 RB 發射肩部武器"], 6: ["覺醒滿了按 F，覺醒中再按一次放必殺", "覺醒滿了按「覺醒」，再按一次放必殺", "覺醒滿了按 Y，再按一次放必殺"]}
+const TUT := {1: ["{fwd}{lt}{back}{rt} 駕駛機體，滑鼠控制上身與準星", "左半邊按住拖曳移動，右半邊拖曳視角", "左搖桿移動，右搖桿視角"], 2: ["按 {dash} 瞬衝，可閃避攻擊", "點「瞬衝」閃避，配合左手搖桿決定方向", "按 LB 瞬衝閃避"], 3: ["按住 {right} 射擊，瞄準框會自動鎖定", "按住「射擊」不放，同一根手指拖曳就能瞄準", "按住 RT 射擊"], 4: ["按 {left} 近戰突進斬", "按「近戰」突進斬擊", "按 LT 近戰"], 5: ["按 {shoulder} 發射肩部武器，{view} 切換駕駛艙視角", "按「肩砲」發射肩部武器，右上角可切換駕駛艙視角", "按 RB 發射肩部武器，View 鍵切換駕駛艙視角"], 6: ["覺醒滿了按 {od}，覺醒中再按一次放必殺", "覺醒滿了按「覺醒」，再按一次放必殺", "覺醒滿了按 Y，再按一次放必殺"]}
 var B: Battle; var pad: Pad; var W := 1280.0; var H := 720.0; var ins := Vector4.ZERO; var fr: Font = K.num; var fb: Font = K.bold; var pics := {}; var hp_l := 1.0; var bs_l := 1.0; var bs_u: Unit; var line := {}; var toast_ := ""; var toast_t := 0.0; var ban := {}; var cut := {}; var deny := {}; var fresh := {}; var was := {}; var t := 0.0; var edit := false; var sel := "right"; var fade := 0.0
 
 
@@ -17,7 +17,7 @@ func start(b: Battle) -> void:
 		else: pad.hide["sk%d" % (i + 1)] = true
 	b.line.connect(func(w: String, x: String) -> void: line = {"w": w, "x": x, "t": 2.4 + x.length() * .09}; Au.play("radio", null, .5)); b.toast.connect(func(x: String) -> void: toast_ = x; toast_t = 1.8); b.banner.connect(func(x: String, s: String, k: String) -> void: ban = {"x": x, "s": s, "k": k, "t": 0.0}); b.skill_cast.connect(func(d: Dictionary) -> void: cut = {"d": d, "t": 0.0, "im": K.img("s_" + str(d.id))}; ban = {}); resize()
 func stop() -> void: B = null; visible = false
-func resize() -> void: W = size.x; H = size.y; pad.place(W, H, ins); var s := 50.0; pad.pause_r = Rect2(W - ins.z - s - 14, 14 + ins.y, s, s); queue_redraw()
+func resize() -> void: W = size.x; H = size.y; pad.place(W, H, ins); var s := 50.0; pad.pause_r = Rect2(W - ins.z - s - 14, 14 + ins.y, s, s); pad.view_r = Rect2(W - ins.z - s - 14, 22 + ins.y + s, s, s); queue_redraw()
 func _press(b: String) -> void:
 	if not B: return
 	var p := B.player; var a: Dictionary = p.right if b == "right" else p.left if b == "left" else p.shoulder if b == "shoulder" else {}; var no: bool = (a.size() and a.rel > .2) or (b == "od" and p.od < 100 and p.od_t <= 0) or (b == "dash" and p.dry)
@@ -119,6 +119,8 @@ func _status() -> void:
 func _radar() -> void:
 	var P := B.player.position; var pz := pad.pause_r; draw_rect(pz, Color(.05, .06, .066, .55))
 	for i in 2: draw_rect(Rect2(pz.position + Vector2(15 + i * 13, 13), Vector2(7, 24)), K.INK)
+	var vr := pad.view_r; var vc := vr.get_center(); var on := int(Sv.s.set.get("view", 0)) == 1; draw_rect(vr, Color(.05, .06, .066, .55)); draw_polyline(PackedVector2Array([vc + Vector2(-17, 12), vc + Vector2(-11, -11), vc + Vector2(11, -11), vc + Vector2(17, 12), vc + Vector2(-17, 12)]), K.AMB if on else K.INK, 3, true); draw_line(vc + Vector2(-7, 5), vc + Vector2(7, 5), K.AMB if on else K.INK, 3)
+	if pad.mode == "key": tx(vr.position + Vector2(47, 48), Pad.key_of("view"), 16, K.DIM, 2)
 	var R := 62.0; var c := Vector2(pz.position.x - R - 14, 14 + ins.y + R); var k := R / 150; draw_circle(c, R, Color(.05, .06, .066, .58)); draw_arc(c, R, 0, TAU, 48, Color(1, 1, 1, .55), 1.6); draw_arc(c, R / 2, 0, TAU, 32, Color(1, 1, 1, .18), 1); draw_colored_polygon(PackedVector2Array([c, c + Vector2.from_angle(-PI / 2 - .5) * R, c + Vector2(0, -R), c + Vector2.from_angle(-PI / 2 + .5) * R]), Color(1, 1, 1, .1))
 	for u: Unit in B.units:
 		if u.alive and u != B.player: var d := u.position - P; var a := atan2(d.x, d.z) - B.cy; draw_circle(c + Vector2(-sin(a), -cos(a)) * minf(150, Vector2(d.x, d.z).length()) * k, 6.0 if u.boss else 3.6, K.GRN if u.team == 0 else K.AMB if u.objective else Color("ff5a4a"))
@@ -193,13 +195,21 @@ func _tiles() -> void:
 		var a: Dictionary = {"right": p.right, "left": p.left, "shoulder": p.shoulder}[k]
 		if a.is_empty(): continue
 		var r := Rect2(W - 288 - ins.z, y - 62 - i * 68, 270, 60); var w: Dictionary = a.w; draw_rect(r, Color(.05, .06, .066, .62)); draw_texture_rect(_fit(pics[k]), Rect2(r.position + Vector2(4, -4), Vector2(68, 68)), false, Color(1, 1, 1, .45 if a.rel > 0 else 1.0)); tx(r.position + Vector2(78, 26), DB.parts[Sv.worn(k).id].name, 18, K.DIM, 0, fb); var v: float = p.energy / p.st.enCap if w.kind == "shield" else a.chg / maxf(.01, w.get("charge", 1.0)) if a.chg > 0 else 1 - a.rel / w.reload if a.rel > 0 else a.ammo / float(w.mag); bar(Rect2(r.position + Vector2(78, 40), Vector2(120, 6)), v, K.AMB if a.rel > 0 else K.INK); tx(r.position + Vector2(262, 44), "" if w.kind == "shield" else "裝填" if a.rel > 0 else str(int(a.ammo)), 26 if a.rel > 0 else 36, K.INK, 2, fb if a.rel > 0 else fr); i += 1
+		if pad.mode == "key": tx(r.position + Vector2(262, 12), Pad.key_of(k), 14, K.AMB, 2, fb)
+	if pad.mode == "key": _keys(y)
 	var n := 0
 	for j in 3:
 		var s: Variant = B.skills[j]
 		if s == null: continue
-		var r := Rect2(W / 2 - 162 + j * 112, y - 78, 100, 76); var no: bool = p.energy < s.def.cost and p.od_t <= 0; draw_rect(r.grow(3), Color(.05, .06, .066, .7)); draw_texture_rect(pics["sk%d" % (j + 1)], Rect2(r.position, Vector2(100, 56)), false, Color(.4, .4, .42) if s.cd > 0 or no else Color.WHITE); draw_rect(Rect2(r.position + Vector2(0, 56 * (1 - s.cd / s.max)), Vector2(100, 56 * s.cd / s.max)), Color(0, 0, 0, .5)); draw_rect(r.grow(3), Color(K.RC[s.def.rar], .7), false, 2); tx(r.position + Vector2(4, 22), str(j + 1), 24, K.AMB, 0, null, 6); tx(r.position + Vector2(50, 73), s.def.short, 17, K.INK, 1, fb); tx(r.position + Vector2(97, 20), str(int(s.def.cost)), 21, Color("9fd2ee"), 2, null, 6)
+		var r := Rect2(W / 2 - 162 + j * 112, y - 78, 100, 76); var no: bool = p.energy < s.def.cost and p.od_t <= 0; draw_rect(r.grow(3), Color(.05, .06, .066, .7)); draw_texture_rect(pics["sk%d" % (j + 1)], Rect2(r.position, Vector2(100, 56)), false, Color(.4, .4, .42) if s.cd > 0 or no else Color.WHITE); draw_rect(Rect2(r.position + Vector2(0, 56 * (1 - s.cd / s.max)), Vector2(100, 56 * s.cd / s.max)), Color(0, 0, 0, .5)); draw_rect(r.grow(3), Color(K.RC[s.def.rar], .7), false, 2); tx(r.position + Vector2(4, 22), Pad.key_of("sk%d" % (j + 1)) if pad.mode == "key" else ["←", "↑", "→"][j], 24, K.AMB, 0, null, 6); tx(r.position + Vector2(50, 73), s.def.short, 17, K.INK, 1, fb); tx(r.position + Vector2(97, 20), str(int(s.def.cost)), 21, Color("9fd2ee"), 2, null, 6)
 		if s.cd > 0: tx(r.position + Vector2(50, 42), "%.1f" % s.cd if s.cd < 9.95 else "%.0f" % s.cd, 34, Color.WHITE, 1, null, 7)
 		n += 1
+## 左下角：速度、姿態與動作鍵提示
+func _keys(y: float) -> void:
+	var p := B.player; var x := 22 + ins.x; var sp := Vector2(p.vel.x, p.vel.z).length(); draw_rect(Rect2(x - 6, y - 96, 268, 96), Color(.05, .06, .066, .5)); tx(Vector2(x + 4, y - 58), "%d" % (sp * 3.6), 40); tx(Vector2(x + 78, y - 60), "km/h", 18, K.DIM); tx(Vector2(x + 128, y - 60), "高度 %d" % p.position.y, 18, K.DIM, 0, fb)
+	var c := Vector2(x + 228, y - 66); var rel: float = wrapf(p.rig._hw - B.cy, -PI, PI); draw_arc(c, 19, 0, TAU, 28, Color(1, 1, 1, .25), 2); draw_line(c, c + Vector2(-sin(rel), -cos(rel)) * 19, K.AMB, 4); draw_line(c, c + Vector2(0, -19), K.INK, 2)
+	var q := x + 4
+	for a: Array in [["dash", "瞬衝", 1.0 - clampf(p.dash_cd / .38, 0, 1) if not p.dry else .2], ["jump", "升空", 1.0], ["od", "覺醒", 1.0 if p.od >= 100 or p.od_t > 0 else .4], ["walk", "步行" if Sv.s.set.get("walk", false) else "推進", 1.0]]: tx(Vector2(q, y - 28), Pad.key_of(a[0]), 17, Color(K.AMB, a[2])); tx(Vector2(q, y - 9), a[1], 17, Color(K.INK, a[2]), 0, fb); q += 65
 func _fit(x: Texture2D) -> Texture2D: return x
 
 
@@ -214,7 +224,10 @@ func _texts() -> void:
 		if d.rar >= 2 and im: draw_colored_polygon(P, Color(.75, .75, .78, a), PackedVector2Array([Vector2(0, .3), Vector2(1, .3), Vector2(.91, .7), Vector2(0, .7)]), im); draw_colored_polygon(PackedVector2Array([P[0], Vector2(x + 300, y), Vector2(x + 260, y + hh), P[3]]), Color(.03, .035, .04, .5 * a))
 		else: draw_colored_polygon(P, Color(.05, .06, .066, .78 * a))
 		draw_line(P[1], P[2], Color(c, a), 5); tx(Vector2(x + 30, y + 58), d.name, 44, Color(1, 1, 1, a), 0, fb, 7); tx(Vector2(x + 32, y + 88), d.en, 24, Color(c.lightened(.2), a), 0, null, 5)
-	if B.state == "play" and B.tut > 0 and TUT.has(B.tut): var s: String = TUT[B.tut][{"key": 0, "touch": 1, "pad": 2}[pad.mode]]; var w := fb.get_string_size(s, 0, -1, 25).x + 50; var y := H * .7 if not tch else H * .27 if H > W else H * .36; draw_rect(Rect2((W - w) / 2, y - 32, w, 48), Color(.15, .12, .06, .85)); draw_rect(Rect2((W - w) / 2, y - 32, w, 48), K.AMB, false, 2); tx(Vector2(W / 2, y + 1), s, 25, K.INK, 1, fb)
+	if B.state == "play" and B.tut > 0 and TUT.has(B.tut):
+		var s: String = TUT[B.tut][{"key": 0, "touch": 1, "pad": 2}[pad.mode]]
+		for q: String in Pad.BIND: s = s.replace("{%s}" % q, Pad.key_of(q))
+		var w := fb.get_string_size(s, 0, -1, 25).x + 50; var y := H * .7 if not tch else H * .27 if H > W else H * .36; draw_rect(Rect2((W - w) / 2, y - 32, w, 48), Color(.15, .12, .06, .85)); draw_rect(Rect2((W - w) / 2, y - 32, w, 48), K.AMB, false, 2); tx(Vector2(W / 2, y + 1), s, 25, K.INK, 1, fb)
 
 
 ## 自訂按鍵：拖曳移動、滑桿調大小

@@ -18,19 +18,22 @@ const MELEE := ["blade", "katana", "greatsword", "tachi"]
 const PAIR := ["pod", "twincannon", "vls"]
 
 var spec: Dictionary; var mats: Array[ShaderMaterial] = []; var body := Node3D.new(); var chest := Node3D.new(); var neck: Node3D
-var legs := []; var arms := []; var pods: Array[Node3D] = []; var jets: Array[MeshInstance3D] = []; var tall := 9.0; var gunarm := false
+var rest := Vector3.ZERO; var legs := []; var arms := []; var pods: Array[Node3D] = []; var jets: Array[MeshInstance3D] = []; var tall := 9.0; var gunarm := false
 var wR: Node3D; var wL: Node3D; var muzR := Vector3.ZERO; var muzL := Vector3.ZERO; var phase := 0.0; var pose := Pose.new(); var on_step: Callable
+## 慣性：上身與骨盆都掛在彈簧上，起步前傾、煞車後仰、開火後座、受擊晃動都由同一組彈簧產生
+var hips := false; var _hw := 0.0; var _turn := false; var _x := Vector3.ZERO; var _xv := Vector3.ZERO; var _cx := Vector3.ZERO; var _cv := Vector3.ZERO; var _pf := 0.0; var _ps := 0.0; var _af := 0.0; var _as := 0.0; var fp := []
 var _k := {}; var _kick := [0.0, 0.0]; var _land := 0.0; var _t := 0.0; var _yaw := 0.0; var _pit := 0.0; var _step := -1; var leg_len := 5.0; var stride := 1.0
 
 
 ## spec：head/core/arms/legs 為模型名；right/left/shoulder 為武器模型名（空字串代表沒有）；paint 可省略
 func setup(s: Dictionary) -> Rig:
 	spec = s; var C: String = s.core; var L: String = s.legs; var A: String = s.arms; gunarm = A in GUNARM; var j := func(b: String, n: String) -> Vector3: return DB.joint(b, n)
-	add_child(body); body.position = j.call(L, "waist"); body.add_child(chest); _part(L, "hips", body); _part(C, "torso", chest)
-	if s.get("launcher", true): _part(C, "launcher", chest)
+	add_child(body); rest = j.call(L, "waist"); body.position = rest; body.add_child(chest); _part(L, "hips", body); fp.append(_part(C, "torso", chest))
+	if s.get("launcher", true): fp.append(_part(C, "launcher", chest))
 	neck = Node3D.new(); neck.position = j.call(C, "neck") - j.call(C, "waist"); chest.add_child(neck)
 	if s.head == "alien": _prop("head_seraph", neck)
 	else: _part(s.head, "head", neck)
+	fp.append(neck)
 	for sd in ["R", "L"]:
 		var h := Node3D.new(); var k := Node3D.new(); var f := Node3D.new(); var hip: Vector3 = j.call(L, "hip_" + sd); var kn: Vector3 = j.call(L, "knee_" + sd); var an: Vector3 = j.call(L, "ankle_" + sd); var w: Vector3 = j.call(L, "waist")
 		body.add_child(h); h.position = hip - w; h.add_child(k); k.position = kn - hip; k.add_child(f); f.position = an - kn; _part(L, "thigh_" + sd, h); _part(L, "shin_" + sd, k); _part(L, "foot_" + sd, f)
@@ -92,7 +95,7 @@ func _weapon(n: String, i: int) -> Node3D:
 func _shoulder(n: String, c: String) -> void:
 	var p: Vector3 = MOUNT.get(c, {}).get("pod", Vector3(1.4, 3.0, -1.0)); var xs := [-1.0, 1.0] if n in PAIR else [0.0]
 	for x: float in xs:
-		var h := Node3D.new(); chest.add_child(h); h.position = Vector3(p.x * x, p.y + (-.35 if n == "laser" else 0.0), p.z)
+		var h := Node3D.new(); chest.add_child(h); fp.append(h); h.position = Vector3(p.x * x, p.y + (-.35 if n == "laser" else 0.0), p.z)
 		if n == "vls": h.rotation.x = -.55
 		if n != "" and n != "funnel" and not gunarm: _prop(n, h)
 		var z := Node3D.new(); h.add_child(z); z.position = Vector3(0, .6, float(DB.props[n].max[2]) if DB.props.has(n) else 1.5); pods.append(z)
@@ -116,8 +119,21 @@ func muzzle(slot: String, i := 0) -> Vector3:
 	return w.global_transform * (muzR if r else muzL) if w else chest.global_transform * Vector3(0, 2, 2)
 
 
-func kick(right: bool, n: float) -> void: _kick[0 if right else 1] = minf(1.6, _kick[0 if right else 1] + n * .8)
-func land(n: float) -> void: _land = minf(1.5, _land + n)
+func kick(right: bool, n: float) -> void: _kick[0 if right else 1] = minf(1.6, _kick[0 if right else 1] + n * .8); _cv += Vector3(-n * .9, (-n if right else n) * .7, 0)
+func land(n: float) -> void: _land = minf(1.5, _land + n * .5); _xv.y -= n * 9
+## 受擊：d 為機體座標系下的受力方向
+func jolt(d: Vector3, n: float) -> void: _cv += Vector3(d.z, 0, -d.x) * n * 5; _xv.y -= n * 1.5
+func pelvis(dt: float, sp: float, p: Pose) -> float:
+	var gy := global_rotation.y; var rel := wrapf(_hw - gy, -PI, PI)
+	if sp > 3 or not p.grounded:
+		var a := atan2(p.side, p.fwd) if sp > 3 else 0.0
+		if absf(a) > PI * .55: a -= signf(a) * PI
+		rel = lerp_angle(rel, clampf(a, -1.0, 1.0) * (.7 if p.boost > .3 else .9), 1 - exp(-7 * dt)); _turn = false
+	else:  # 站定轉向：上身先轉，扭到底才由雙腳踏步跟上
+		if absf(rel) > .5: _turn = true
+		if _turn: rel = move_toward(rel, 0, dt * 2.8)
+		if absf(rel) < .04: _turn = false
+	rel = clampf(rel, -1.05, 1.05); _hw = gy + rel; return rel
 
 
 static func arc(a: Vector3, b: Vector3) -> Quaternion:
@@ -131,31 +147,42 @@ static func ik(H: Vector3, T: Vector3, a: Vector3, b: Vector3, pole: Vector3) ->
 	var p := (pole - u * pole.dot(u)).normalized(); var K := u * x + p * h; return [arc(a, K), arc(b, u * d - K)]
 
 
+## 駕駛艙視角時胸口與頭只留影子，手臂與武器仍看得見
+func first(on: bool) -> void:
+	for n in fp:
+		if not n: continue
+		for m: MeshInstance3D in (n.find_children("*", "MeshInstance3D", true, false) + ([n] if n is MeshInstance3D else [])): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for j in jets: j.transparency = 1.0 if on else 0.0
+
+
 func update(dt: float, p := pose) -> void:
-	_t += dt; var sp := Vector2(p.side, p.fwd).length(); var air := _s("air", 0.0 if p.grounded else 1.0, 9, dt); var skate := _s("sk", p.boost if p.grounded else 0.0, 7, dt); var walk := _s("wk", 1.0 if sp > 1.2 and p.boost < .5 and p.grounded else 0.0, 10, dt); var stg := _s("st", p.stagger, 8, dt)
+	_t += dt; var sp := Vector2(p.side, p.fwd).length(); var air := _s("air", 0.0 if p.grounded else 1.0, 9, dt); var skate := _s("sk", p.boost if p.grounded else 0.0, 7, dt); var walk := _s("wk", 1.0 if sp > 1.2 and p.boost < .5 and p.grounded else 0.0, 10, dt); var stg := _s("st", p.stagger, 8, dt); var hy := pelvis(dt, sp, p) if hips else 0.0; var h := minf(dt, .033)
+	if _turn: walk = maxf(walk, .75); _k.wk = walk
+	_af = lerpf(_af, clampf((p.fwd - _pf) / maxf(dt, .001), -160, 160), 1 - exp(-14 * dt)); _as = lerpf(_as, clampf((p.side - _ps) / maxf(dt, .001), -160, 160), 1 - exp(-14 * dt)); _pf = p.fwd; _ps = p.side
+	_xv += (Vector3(_af * .0021, 0, -_as * .0019) - _x) * Vector3(95, 130, 95) * h - _xv * Vector3(9, 11, 9) * h; _x += _xv * h; _cv += (Vector3(-_af * .0011, 0, _as * .0009) - _cx) * 150 * h - _cv * 13 * h; _cx = (_cx + _cv * h).clampf(-.45, .45)
 	var f := _s("f", clampf(p.fwd / 45.0, -1, 1), 7, dt); var sd := _s("s", clampf(p.side / 45.0, -1, 1), 7, dt); var gd := _s("g", p.guard, 12, dt); var ar := _s("ar", p.aim_r, 12, dt); var al := _s("al", p.aim_l, 12, dt)
 	_land = move_toward(_land, 0, dt * 3.2); _kick[0] = lerpf(_kick[0], 0, 1 - exp(-11 * dt)); _kick[1] = lerpf(_kick[1], 0, 1 - exp(-11 * dt)); _yaw = lerp_angle(_yaw, clampf(p.yaw, -1.1, 1.1), 1 - exp(-14 * dt)); _pit = lerpf(_pit, clampf(p.pitch, -.8, .9), 1 - exp(-14 * dt))
-	stride = lerpf(1.4, leg_len * .82, clampf(sp / 24.0, 0, 1)); phase = fposmod(phase + dt * sp / (2.0 * stride) * (1.0 if p.fwd > -2 else -1.0), 1.0)
+	stride = lerpf(1.4, leg_len * .82, clampf(sp / 24.0, 0, 1)); phase = fposmod(phase + dt * (sp / (2.0 * stride) + (1.25 if _turn else 0.0)) * (1.0 if p.fwd > -2 else -1.0), 1.0)
 	var st := int(phase * 2.0)
 	if st != _step and walk > .6 and on_step.is_valid(): on_step.call(-1.0 if st else 1.0)
 	_step = st
 	# 骨盆
 	var br := sin(_t * 1.7) * .05 * (1 - walk); var bob := -absf(sin(phase * TAU)) * .22 * walk + br - skate * leg_len * .13 - _land * .55 - stg * leg_len * .24 + air * .1; var w: Vector3 = DB.joint(spec.legs, "waist")
-	body.position = w + Vector3(sin(phase * TAU) * .16 * walk, bob, 0); body.rotation = Vector3(f * .16 * (1 + skate) + skate * .1 * signf(f + .01) * absf(f) + air * f * .2, 0, -sd * .2 * (.4 + skate + air) + sin(phase * TAU) * .025 * walk)
+	body.position = w + Vector3(sin(phase * TAU) * .16 * walk, bob + clampf(_x.y, -.9, .5), 0); var qh := Quaternion(Vector3.UP, hy); body.quaternion = Quaternion.from_euler(Vector3(_x.x + f * .16 * (1 + skate) + skate * .1 * signf(f + .01) * absf(f) + air * f * .2, 0, _x.z - sd * .2 * (.4 + skate + air) + sin(phase * TAU) * .035 * walk)) * qh
 	# 腿
 	var inv := body.transform.affine_inverse(); var mv := Vector3(p.side, 0, p.fwd) / maxf(sp, .01)
 	for i in 2:
 		var g: Dictionary = legs[i]; var ph := fposmod(phase + i * .5, 1.0); var T: Vector3 = g.A; var lift := 0.0; var o := 0.0; var fp := 0.0
 		if ph < .5: o = .5 - ph * 2.0  # 著地：相對身體往後推
 		else: var q := (ph - .5) * 2.0; o = -.5 + smoothstep(0, 1, q); lift = sin(q * PI) * leg_len * .2; fp = sin(q * TAU) * -.35
-		T += (mv * o * stride + Vector3(0, lift, 0)) * walk; fp *= walk
+		fp *= walk
 		var sg := 1.0 if i == 0 else -1.0; T += skate * Vector3(signf(T.x) * .25 + sd * .5 * sg, .06 + maxf(0, sg * f) * .05, sg * leg_len * .13 - absf(f) * leg_len * .1)
 		if air > 0: T += air * Vector3(0, body.position.y - w.y + leg_len * (.1 if i == 0 else .2) - clampf(p.vy, -30, 30) * .012, -leg_len * (.12 + f * .22) * (1.0 if i == 0 else 1.5)); fp += air * .5
-		T.x += signf(g.A.x) * (_land * .2 + stg * .5)
+		T.x += signf(g.A.x) * (_land * .2 + stg * .5); T = qh * T + (mv * o * stride + Vector3(0, lift, 0)) * walk
 		var a := inv * T; var rest: Vector3 = g.a + g.b; var pole: Vector3 = (g.a as Vector3) - rest * ((g.a as Vector3).dot(rest) / rest.length_squared())
 		if pole.length() < .15: pole = Vector3(0, 0, 1)
 		pole.z += .02 * signf(pole.z); var r := ik(g.H, a, g.a, g.b, pole + Vector3(signf(g.A.x) * .12, 0, 0)); g.h.quaternion = r[0]; g.k.quaternion = (r[0] as Quaternion).inverse() * r[1]
-		g.f.quaternion = (r[1] as Quaternion).inverse() * body.quaternion.inverse() * Quaternion(Vector3.RIGHT, fp)
+		g.f.quaternion = (r[1] as Quaternion).inverse() * body.quaternion.inverse() * qh * Quaternion(Vector3.RIGHT, fp)
 	# 上身
 	var mw := 0.0; var ang := 0.0; var over := false
 	if p.melee_stage >= 0:
@@ -163,7 +190,7 @@ func update(dt: float, p := pose) -> void:
 		if p.melee_stage % 2 == 1 and not over: ang = -ang
 	mw = _s("mw", mw, 22, dt); ang = _s("an", ang, 40, dt)
 	var twist := mw * ang * (.12 if over else .4)
-	chest.rotation = Vector3(stg * .45 - _pit * .3 * maxf(ar, al) + mw * (.18 if over else .06) * (1 - ang * .4) - _kick[0] * .05, _yaw * .75 + sin(phase * TAU) * .09 * walk + twist, sin(_t * 23) * stg * .02); chest.position.y = br * .4
+	chest.quaternion = qh.inverse() * Quaternion.from_euler(_cx + Vector3(stg * .45 - _pit * .3 * maxf(ar, al) + mw * (.18 if over else .06) * (1 - ang * .4) - _kick[0] * .05, _yaw * .75 + sin(phase * TAU) * .09 * walk + twist, sin(_t * 23) * stg * .02)); chest.position.y = br * .4
 	neck.rotation = Vector3(-_pit * .5 + stg * .3, _yaw * .25 - twist * .8, 0)
 	# 手臂
 	var cq := chest.quaternion.inverse() * body.quaternion.inverse(); var aim := cq * Basis.from_euler(Vector3(-_pit, _yaw, 0)).get_rotation_quaternion()

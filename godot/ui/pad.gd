@@ -6,11 +6,24 @@ signal pause
 ## 按鈕圓心到右下角的距離與直徑（dp）。以射擊鍵為軸心，常用鍵排在拇指自然畫過的弧線上，技能鍵沿外圈排列
 const LAY := {"right": [88, 84, 98], "dash": [194, 60, 72], "left": [178, 140, 68], "shoulder": [112, 192, 66], "jump": [38, 184, 62], "sk1": [272, 54, 66], "sk2": [254, 134, 66], "sk3": [202, 208, 66], "od": [122, 264, 62], "lock": [44, 262, 48]}
 const NAME := {"right": "射擊", "left": "左手", "shoulder": "肩砲", "dash": "瞬衝", "jump": "升空", "od": "覺醒", "lock": "換目標", "sk1": "技能 1", "sk2": "技能 2", "sk3": "技能 3"}
-const KEYS := {KEY_SHIFT: "dash", KEY_SPACE: "jump", KEY_Q: "shoulder", KEY_E: "left", KEY_F: "od", KEY_R: "lock", KEY_TAB: "lock", KEY_1: "sk1", KEY_2: "sk2", KEY_3: "sk3", KEY_T: "reload"}
-const JOY := {JOY_BUTTON_RIGHT_SHOULDER: "shoulder", JOY_BUTTON_LEFT_SHOULDER: "dash", JOY_BUTTON_B: "dash", JOY_BUTTON_A: "jump", JOY_BUTTON_Y: "od", JOY_BUTTON_X: "lock", JOY_BUTTON_RIGHT_STICK: "lock", JOY_BUTTON_DPAD_LEFT: "sk1", JOY_BUTTON_DPAD_UP: "sk2", JOY_BUTTON_DPAD_RIGHT: "sk3"}
+## 電腦預設按鍵：正數為鍵盤實體鍵，負數為滑鼠鍵。玩家改過的存在設定的 keys
+const BIND := {"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "lt": [KEY_A, KEY_LEFT], "rt": [KEY_D, KEY_RIGHT], "right": [-MOUSE_BUTTON_LEFT], "left": [-MOUSE_BUTTON_RIGHT, KEY_E], "shoulder": [KEY_Q, -MOUSE_BUTTON_XBUTTON1], "dash": [KEY_SHIFT, -MOUSE_BUTTON_XBUTTON2], "jump": [KEY_SPACE], "sk1": [KEY_1], "sk2": [KEY_2], "sk3": [KEY_3], "od": [KEY_F], "lock": [KEY_TAB, -MOUSE_BUTTON_MIDDLE], "reload": [KEY_R], "walk": [KEY_C], "view": [KEY_V]}
+const ACT := {"fwd": "前進", "back": "後退", "lt": "左移", "rt": "右移", "right": "右手武器", "left": "左手武器", "shoulder": "肩部武器", "dash": "瞬衝", "jump": "升空", "sk1": "技能 1", "sk2": "技能 2", "sk3": "技能 3", "od": "覺醒／必殺", "lock": "換目標", "reload": "裝填", "walk": "步行／推進切換", "view": "駕駛艙視角"}
+static var map := {}
+static func bind_of(a: String) -> Array: var k: Dictionary = Sv.s.set.get("keys", {}); return [int(k[a])] if k.has(a) else BIND[a]
+static func rebind() -> void:
+	map = {}
+	for a: String in BIND:
+		for c: int in bind_of(a):
+			if not map.has(c) or (Sv.s.set.get("keys", {}) as Dictionary).has(a): map[c] = a
+static func key_name(c: int) -> String:
+	if c < 0: return {1: "滑鼠左鍵", 2: "滑鼠右鍵", 3: "滑鼠中鍵", 8: "滑鼠側鍵 1", 9: "滑鼠側鍵 2"}.get(-c, "滑鼠 %d" % -c)
+	return {KEY_SPACE: "空白鍵", KEY_UP: "↑", KEY_DOWN: "↓", KEY_LEFT: "←", KEY_RIGHT: "→"}.get(c, OS.get_keycode_string(c))
+static func key_of(a: String) -> String: return key_name(bind_of(a)[0])
+const JOY := {JOY_BUTTON_RIGHT_SHOULDER: "shoulder", JOY_BUTTON_LEFT_SHOULDER: "dash", JOY_BUTTON_B: "dash", JOY_BUTTON_A: "jump", JOY_BUTTON_Y: "od", JOY_BUTTON_X: "lock", JOY_BUTTON_RIGHT_STICK: "lock", JOY_BUTTON_DPAD_LEFT: "sk1", JOY_BUTTON_DPAD_UP: "sk2", JOY_BUTTON_DPAD_RIGHT: "sk3", JOY_BUTTON_DPAD_DOWN: "reload", JOY_BUTTON_BACK: "view", JOY_BUTTON_LEFT_STICK: "walk"}
 ## 點按後保留的秒數：冷卻快結束或低幀率時，提早按的一下也算數
 const KEEP := {"dash": .2, "left": .15, "shoulder": .17, "right": .07, "jump": .07}
-var active := false; var mode := "touch" if DisplayServer.is_touchscreen_available() else "key"; var held := {}; var edge := {}; var keep := {}; var look := Vector2.ZERO; var stick := Vector2.ZERO; var fingers := {}; var pads := {}; var U := 2.0; var base := Vector2.ZERO; var knob := Vector2.ZERO; var stick_on := false; var W := 1280.0; var H := 720.0; var hide := {}; var pop := {}; var _cap := false; var pause_r := Rect2()
+var active := false; var mode := "touch" if DisplayServer.is_touchscreen_available() and (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_environment("SF_DENS")) else "key"; var held := {}; var edge := {}; var keep := {}; var look := Vector2.ZERO; var stick := Vector2.ZERO; var fingers := {}; var pads := {}; var U := 2.0; var base := Vector2.ZERO; var knob := Vector2.ZERO; var stick_on := false; var W := 1280.0; var H := 720.0; var hide := {}; var pop := {}; var _cap := false; var pause_r := Rect2(); var view_r := Rect2()
 
 
 func place(w: float, h: float, ins: Vector4) -> void:
@@ -20,7 +33,7 @@ func place(w: float, h: float, ins: Vector4) -> void:
 func grab() -> void:
 	if mode == "key" and active: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; _cap = false
 func release() -> void: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _cap = false
-func reset() -> void: held = {}; edge = {}; keep = {}; fingers = {}; look = Vector2.ZERO; stick = Vector2.ZERO; stick_on = false
+func reset() -> void: rebind(); held = {}; edge = {}; keep = {}; fingers = {}; look = Vector2.ZERO; stick = Vector2.ZERO; stick_on = false
 func down(b: String) -> void:
 	held[b] = true; edge[b] = true; pop[b] = 1.0
 	if KEEP.has(b): keep[b] = Time.get_ticks_msec() / 1000.0 + KEEP[b]
@@ -38,18 +51,21 @@ func _input(e: InputEvent) -> void:
 		var k: int = e.physical_keycode if e.physical_keycode else e.keycode
 		if e.pressed and k in [KEY_ESCAPE, KEY_P]: pause.emit(); return
 		if e.pressed: mode = "key"
-		if KEYS.has(k):
-			if e.pressed: down(KEYS[k])
-			else: held.erase(KEYS[k])
+		if map.has(k):
+			if e.pressed: down(map[k])
+			else: held.erase(map[k])
 			get_viewport().set_input_as_handled()
 	elif e.device == InputEvent.DEVICE_ID_EMULATION: return
 	elif e is InputEventMouseButton:
 		if e.pressed and pause_r.has_point(e.position) and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: pause.emit(); return
-		if e.pressed: mode = "key"; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		var b: String = {MOUSE_BUTTON_LEFT: "right", MOUSE_BUTTON_RIGHT: "left", MOUSE_BUTTON_MIDDLE: "lock"}.get(e.button_index, "")
+		if e.pressed and (Input.mouse_mode != Input.MOUSE_MODE_CAPTURED): mode = "key"; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; return  # 第一下只用來取回滑鼠，不會誤開火
+		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			if e.pressed: down("lock"); held.erase("lock")
+			return
+		var b: String = map.get(-e.button_index, "")
 		if b and e.pressed: down(b)
 		elif b: held.erase(b)
-	elif e is InputEventMouseMotion and mode == "key" and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or e.button_mask): look += e.screen_relative * .0024
+	elif e is InputEventMouseMotion and mode == "key" and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or e.button_mask): look += e.screen_relative * .0021
 	elif e is InputEventJoypadButton and JOY.has(e.button_index):
 		mode = "pad"
 		if e.pressed: down(JOY[e.button_index])
@@ -59,6 +75,7 @@ func _input(e: InputEvent) -> void:
 
 func _begin(i: int, p: Vector2) -> void:
 	if pause_r.grow(10 * U).has_point(p): pause.emit(); return
+	if view_r.grow(8 * U).has_point(p): down("view"); held.erase("view"); return
 	var best := 1.0; var hit := ""
 	for b: String in pads:
 		if hide.has(b): continue
@@ -87,8 +104,8 @@ func _lift(i: int) -> void:
 
 
 func read(dt: float) -> Dictionary:
-	var S: Dictionary = Sv.s.set; var K_ := func(a: int, b: int) -> float: return float(Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b))
-	var m := stick + Vector2(K_.call(KEY_D, KEY_RIGHT) - K_.call(KEY_A, KEY_LEFT), K_.call(KEY_S, KEY_DOWN) - K_.call(KEY_W, KEY_UP)); var lk := look; look = Vector2.ZERO; var trig := {}
+	var S: Dictionary = Sv.s.set; var ax := func(a: String) -> float: return 1.0 if held.has(a) else 0.0
+	var m := stick + Vector2(ax.call("rt") - ax.call("lt"), ax.call("back") - ax.call("fwd")); var lk := look; look = Vector2.ZERO; var trig := {}
 	if Input.get_connected_joypads().size():
 		var j: int = Input.get_connected_joypads()[0]; var dz := func(v: float) -> float: return 0.0 if absf(v) < .16 else (v - signf(v) * .16) / .84
 		var a := Vector2(dz.call(Input.get_joy_axis(j, JOY_AXIS_LEFT_X)), dz.call(Input.get_joy_axis(j, JOY_AXIS_LEFT_Y))); var r := Vector2(dz.call(Input.get_joy_axis(j, JOY_AXIS_RIGHT_X)), dz.call(Input.get_joy_axis(j, JOY_AXIS_RIGHT_Y)))
@@ -101,7 +118,8 @@ func read(dt: float) -> Dictionary:
 		elif _cap: _cap = false; pause.emit()
 	m = m.limit_length(1); lk *= S.sens; var now := Time.get_ticks_msec() / 1000.0; var h := func(b: String) -> bool: return held.has(b) or trig.has(b) or edge.has(b) or keep.get(b, 0.0) > now
 	var cast := -1
+	if edge.has("walk"): S.walk = not S.get("walk", false); Au.play("mech1", null, .4)
 	for i in 3:
 		if edge.has("sk%d" % (i + 1)): cast = i
-	var o := {"mx": m.x, "mz": -m.y, "lx": lk.x, "ly": lk.y if S.invert else -lk.y, "boost": m.length() > .7, "dash": edge.has("dash") or keep.get("dash", 0.0) > now, "jump": h.call("jump"), "right": h.call("right"), "left": h.call("left"), "shoulder": h.call("shoulder"), "cast": cast, "od": edge.has("od"), "lock": edge.has("lock"), "reload": edge.has("reload")}
+	var o := {"mx": m.x, "mz": -m.y, "lx": lk.x, "ly": lk.y if S.invert else -lk.y, "boost": m.length() > .7 and not (mode == "key" and S.get("walk", false)), "view": edge.has("view"), "dash": edge.has("dash") or keep.get("dash", 0.0) > now, "jump": h.call("jump"), "right": h.call("right"), "left": h.call("left"), "shoulder": h.call("shoulder"), "cast": cast, "od": edge.has("od"), "lock": edge.has("lock"), "reload": edge.has("reload")}
 	edge = {}; return o

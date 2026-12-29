@@ -21,6 +21,8 @@ func shot(q: String) -> void:
 			while M.battle.t < float(a[2]): await get_tree().process_frame
 			n = 2
 		"pause": M.pause()
+		"keys": m.go("set"); m.key_page()
+		"view": Sv.s.set.view = 1; await get_tree().create_timer(1.2).timeout; n = 2
 		"result": M.battle.win = true; M.battle.state = "done"; M._ended(M.battle.result())
 		"buff": m.visible = true; m.buff(func(_x: String) -> void: pass)
 		"draw": seed(int(a[2]) if a.size() > 2 else 9); m.go("skill"); m.pull(10); n = int(float(a[1]) * 60)

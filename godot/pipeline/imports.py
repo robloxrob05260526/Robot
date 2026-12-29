@@ -26,6 +26,5 @@ compress/uastc_level=0
 compress/rdo_quality_loss=6.0
 mipmaps/generate={'false' if '/sky/' in f or '/ui/' in f else 'true'}
 process/size_limit={lim if rel or b.startswith("fx_") else 0 if '/sky/' in f or '/ui/' in f else 1024}
-process/fix_alpha_border={'false' if b.startswith('fx_') else 'true'}
-detect_3d/compress_to=0
+{'process/fix_alpha_border=false' + chr(10) if b.startswith('fx_') else ''}detect_3d/compress_to=0
 ''')

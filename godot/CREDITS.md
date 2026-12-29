@@ -31,6 +31,7 @@
 | Attack Drone (W.I.P) untextured free download | Fred Drabble | https://sketchfab.com/3d-models/6c520c431ccf41ec9e2da5e0f1738bac |
 | ballistic shield | sanyaork | https://sketchfab.com/3d-models/142c4ec45e3b403d8d0104e3150efb14 |
 | BM-12b "BUG" | Sergey Khanin | https://sketchfab.com/3d-models/cc95313fb0cd465b8c14e0ba225c1f23 |
+| cockpit with buttons | cemayhan | https://sketchfab.com/3d-models/51e4460cf4c94be4b6a5ed228163d369 |
 | Desert Planet Bunker Garage Thing | Santeri Riikonen | https://sketchfab.com/3d-models/ebe3177a1c7947b98328d8cab6aa8600 |
 | Goliath Turret | xacktar | https://sketchfab.com/3d-models/90476f5f885247d78f1c6e1491d5e3bf |
 | Hangar | thetrady | https://sketchfab.com/3d-models/e6886422f7094c4592834f1c34b6cd0f |
@@ -69,6 +70,9 @@
 
 - 天空與環境光、地面與岩石掃描材質、掃描岩石／路燈／護欄／廢車模型：Poly Haven（polyhaven.com），CC0
 - 浪板、草地與漆面磨損材質：ambientCG（ambientcg.com），CC0
+- 爆炸、火球、火焰與煙霧序列圖：Unity Labs Paris「Free VFX image sequences & flipbooks」，CC0
+- 槍口焰、電弧、火花、焦痕粒子圖：Kenney Particle Pack（kenney.nl），CC0
+- 機體踏步、機械音效：OpenGameArt「Mech stomp / step sound」「Mechanical Sounds」「Engine/Mechanic Working Sound」，CC0
 - 音效：game-sound-effects（Kenney、OpenGameArt 作品），CC0；SFX Kit by Wyzowl，CC0
 - 字型：思源黑體 Noto Sans TC、Barlow Condensed，SIL Open Font License 1.1
 - 遊戲引擎：Godot Engine（godotengine.org），MIT License

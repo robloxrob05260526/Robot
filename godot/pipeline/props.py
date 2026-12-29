@@ -47,6 +47,7 @@ P = dict(
     drone=("6c520c", 0, "z", 4.2, (.5, .5, .5), 1024, 9000),
     vtol=("86d336", 0, "z", 26.0, (.5, .5, .5), 1024, 22000, dict(rule=lambda c, lo, hi, nm: None if "instr" in nm or "fixt" in nm else "body")),
     spider=("cc9531", 0, "y", 13.0, (.5, 0, .5), 2048, 60000, dict(rule=spider)),
+    dash=("51e446", 0, "y", 1.0, (.5, .5, .5), 1024, 9000, dict(rule=lambda c, lo, hi, nm: None if c[1] > 7 and hi[1] - lo[1] > 2 and len(set(np.round([lo[2], hi[2]], 1))) == 1 else "body")),
     head_seraph=("431d2a", 0, "y", 1.55, (.5, .1, .5), 512, 6000, dict(rule=lambda c, lo, hi, nm: "body" if c[1] > 8.75 and abs(c[0]) < 1.1 and hi[0] - lo[0] < 2.2 and hi[2] - lo[2] < 2.4 and abs(c[2]) < 2.5 else None)),
     b_glass=("1f341f", 0, "y", 46, (.5, 0, .5), 1024, 9999), b_low=("dcf171", 0, "y", 17, (.5, 0, .5), 1024, 9999), b_dark=("2dd3bd", 0, "y", 40, (.5, 0, .5), 1024, 9999),
     b_office=("be7583", 0, "y", 26, (.5, 0, .5), 1024, 9999), b_mall=("6488ad", 0, "y", 22, (.5, 0, .5), 1024, 9999), b_block=("38dbab", 0, "y", 24, (.5, 0, .5), 1024, 9999),

@@ -8,7 +8,7 @@ signal toast(t: String)
 signal buff_pick
 signal skill_cast(d: Dictionary)
 var cfg: Dictionary; var opt: Dictionary; var arena: Arena; var fx: Fx; var cam := Camera3D.new(); var units: Array[Unit] = []; var shots := []; var player: Mech; var ally: Mech; var reactor: Machine
-var state := "intro"; var t := 0.0; var time := 0.0; var boss_busy := 0.0; var tokens := {}; var lock: Unit; var aim := Vector3.ZERO; var cy := 0.0; var cp := -.05; var cam_pos := Vector3.ZERO; var fov_kick := 0.0; var tr := 0.0; var kick := 0.0
+var state := "intro"; var t := 0.0; var time := 0.0; var boss_busy := 0.0; var tokens := {}; var lock: Unit; var aim := Vector3.ZERO; var cy := 0.0; var cp := -.05; var cam_pos := Vector3.ZERO; var fov_kick := 0.0; var tr := 0.0; var kick := 0.0; var kick_v := 0.0; var kick_y := 0.0; var sway := Vector3.ZERO; var sway_v := Vector3.ZERO; var _pv := Vector3.ZERO; var _acc := Vector3.ZERO; var _roll := 0.0; var _cyl := 0.0; var fpv := 0.0; var cockpit: Node3D; var _lag := Vector2.ZERO; var _fpon := false
 var stop := 0.0; var slow := 0.0; var slow_k := 1.0; var wave := -1; var kills := 0; var bosses := 0; var dealt := 0.0; var score := 0.0; var combo := 0; var combo_t := 0.0; var max_combo := 0; var stats := {}; var left := 0.0; var spawn_q := []; var lines := []; var end_t := 0.0; var win := false; var mid_done := false; var picks := []; var wave_wait := 0.0; var buff_wait := false
 var nums := []; var hit_t := 0.0; var kill_t := 0.0; var hurt_dir := []; var hurt := 0.0; var white := 0.0; var dodge_cd := 0.0; var skills: Array; var sk: SkillRunner; var freeze := 0.0; var zoom := 1.0; var zoom_t := 0.0; var reactors_total := 0; var paused := false; var low_warn := 0.0; var intro_yaw := 0.0; var tut := 0; var ult_t: Unit; var in_skill := false; var acc := {}; var paint_shake := 1.0
 
@@ -185,6 +185,7 @@ func damage(e: Unit, raw: float, imp: float, type: String, from: Unit, at: Vecto
 	dm *= randf_range(.95, 1.05)
 	if e == ally: dm *= .4
 	e.hp -= dm; e.last_hit = t; e.flash = minf(.9, e.flash + (.6 if big else .22)); fx.hit(at, Color(.62, .82, 1) if type == "eng" else Color(1, .75, .44), 1.9 if big else .8)
+	if e is Mech and from: e.on_hit(from.position, .55 if big else .1)
 	if not pl: Au.play("clang" if mel else "hit", at, 1.0 if me else .4)
 	if e.stag_t <= 0 and e.stag_max < 1e8:
 		e.stag += imp * g; e.stag_hold = 1.6
@@ -266,7 +267,12 @@ func phase_shift(u: Unit) -> void:
 func shake(n: float, at: Variant = null) -> void:
 	if at is Vector3: n *= clampf(1 - at.distance_to(player.position) / 90, 0, 1)
 	tr = minf(1, tr + n * .7 * opt.shake)
-func recoil(n: float) -> void: kick += n * .0045; tr = minf(1, tr + n * .05 * opt.shake)
+func recoil(n: float) -> void: kick_v += n * .19; kick_y += randf_range(-.4, .6) * n * .05; tr = minf(1, tr + n * .05 * opt.shake); jolt(Vector3(0, 0, -n * .9)); rumble(.0 if n < 1 else .5, minf(1, .18 + n * .3), .06)
+## 鏡頭彈簧的衝量：x 右、y 上、z 向後（機體座標）
+func jolt(v: Vector3) -> void: sway_v += v * opt.shake
+## 手把震動
+func rumble(weak: float, strong: float, s: float) -> void:
+	if opt.vibrate and Input.get_connected_joypads().size(): Input.start_joy_vibration(Input.get_connected_joypads()[0], clampf(weak, 0, 1), clampf(strong, 0, 1), s)
 func vibrate(ms: int) -> void:
 	if opt.vibrate: Input.vibrate_handheld(ms)
 func melee_target() -> Unit:
@@ -392,7 +398,7 @@ func update(real: float, a: Dictionary) -> void:
 	hurt_dir = hurt_dir.filter(func(x: Dictionary) -> bool: return x.t < 1); _camera(real); Au.ear = cam.global_position
 	if cfg.theme == "snow" and randf() < real * 60: fx.p(cam_pos + Vector3(randf_range(-40, 40), randf_range(5, 25), randf_range(-40, 40)), Vector3(-6, -7, 3), .22, .22, 3.5, Color(.95, .97, 1), Fx.GLOW, false, 0, 0, 0, .8)
 	if cfg.theme == "desert" and randf() < real * 5: var q := player.position + Vector3(randf_range(-60, 60), 1.5, randf_range(-60, 60)); fx.smoke(q, Vector3(9, .5, 3), 6, 14, 3, arena.look.dust, .1)
-	if state != "end": Au.loop("thruster", clampf(.12 + player.vel.length() * .0035, 0, .42) if player.rig.pose.boost > 0 or not player.grounded else .03, .75 + player.vel.length() * .007)
+	if state != "end": Au.loop("thruster", clampf(.12 + player.vel.length() * .0035, 0, .42) if player.rig.pose.boost > 0 or not player.grounded else .03, .75 + player.vel.length() * .007); var tn := clampf(absf(wrapf(player.ctl.face - player.yaw, -PI, PI)) * 3.0, 0, 1); _srv = lerpf(_srv, maxf(tn, .35 if player.rig._turn else 0.0), 1 - exp(-10 * real)); Au.loop("servo", _srv * .16, .8 + _srv * .5); Au.loop("skid", player.skid * .4 * clampf(player.vel.length() / 45, 0, 1), .8 + player.vel.length() * .006)
 	else:
 		end_t += real
 		if end_t > (4.2 if win else 3.2) + (cfg.outro.size() * 2.2 if win else 0.0): state = "done"; ended.emit(result())
@@ -446,6 +452,7 @@ func _control(a: Dictionary, real: float) -> void:
 	else: aim = eye + fwd * clampf(arena.ray(eye, fwd, 220), 30, 220)
 	p.aim = aim; var m := aim - p.center(); c.face = atan2(m.x, m.z) if lock or c.right or c.left else cy; c.pitch = atan2(m.y, Vector2(m.x, m.z).length())
 	if opt.autoFire and play and lock and p.position.distance_to(lock.position) < w.get("range", 200) * .9 and arena.sees(p.center(), lock.center()): c.right = true
+	if a.get("view", false): opt.view = 0 if int(opt.get("view", 0)) == 1 else 1; Sv.store(); Au.play("mech1", null, .5)
 	if play and a.od: overdrive()
 	if play and tut > 0: _tutor(a, real)
 	if play and a.cast >= 0: cast(a.cast)
@@ -467,15 +474,38 @@ func _tutor(a: Dictionary, real: float) -> void:
 	if _tut_ok > 1.2 or _tut_t > (40.0 if tut == 6 else 14.0): tut = 0 if tut >= 6 else tut + 1; _tut_t = 0; _tut_ok = 0
 
 
-var cam_yaw := 0.0; var _cyw := 0.0
+var cam_yaw := 0.0; var _cyw := 0.0; var _srv := 0.0
 func _camera(real: float) -> void:
 	if zoom_t <= 0: cam_yaw = 0.0
-	_cyw = lerpf(_cyw, cam_yaw, 1 - exp(-5 * real)); var p := player; fov_kick = lerpf(fov_kick, 0, 1 - exp(-5 * real)); kick = lerpf(kick, 0, 1 - exp(-9 * real)); tr = maxf(0, tr - real * 1.5); zoom_t -= real; zoom = lerpf(zoom, zoom if zoom_t > 0 else 1.0, 1 - exp(-4 * real)); var yaw := cy + _cyw; var pit := cp + kick; var dist := 15.5 + minf(4, p.vel.length() * .05) + (6.0 if lock and lock.h > 16 else 0.0); var focus := p.position + Vector3(0, 9.6, 0); var side := 3.2; var ta := get_viewport().get_visible_rect().size.aspect() < 1.0; dist *= zoom
+	_cyw = lerpf(_cyw, cam_yaw, 1 - exp(-5 * real)); var p := player; var h := minf(real, .033); fov_kick = lerpf(fov_kick, 0, 1 - exp(-5 * real)); tr = maxf(0, tr - real * 1.5); zoom_t -= real; zoom = lerpf(zoom, zoom if zoom_t > 0 else 1.0, 1 - exp(-4 * real))
+	# 後座力與慣性：都是欠阻尼彈簧，開火上揚後自己回正、加減速時鏡頭落後再追上
+	kick_v += (-kick * 230 - kick_v * 21) * h; kick += kick_v * h; kick_y = lerpf(kick_y, 0, 1 - exp(-10 * real)); var la := Vector3.ZERO
+	if real > .0005: la = ((p.vel - _pv) / maxf(real, .008)).limit_length(170); _pv = p.vel
+	_acc = _acc.lerp(la, 1 - exp(-10 * real)); var c := cos(cy); var sn := sin(cy); var al := Vector3(-(_acc.x * c - _acc.z * sn), _acc.y, -(_acc.x * sn + _acc.z * c)); sway_v += ((Vector3(-al.x * .011, -al.y * .006, -al.z * .013) - sway) * 105 - sway_v * 13) * h; sway = (sway + sway_v * h).clamp(Vector3(-2.2, -1.6, -2.6), Vector3(2.2, 1.6, 3.2)); var rate := wrapf(cy - _cyl, -PI, PI) / maxf(real, .008); _cyl = cy
+	var ls := p.vel.x * -c + p.vel.z * sn; _roll = lerpf(_roll, clampf(ls * .0011 - rate * .012, -.09, .09) * opt.shake, 1 - exp(-5 * real))
+	var first: bool = int(opt.get("view", 0)) == 1 and state == "play" and p.alive and zoom < 1.1 and p.over.is_empty() and p.melee.is_empty(); fpv = move_toward(fpv, 1.0 if first else 0.0, real * 5); _fp(fpv > .5)
+	var s := tr * tr; var bz: float = (.012 if p.rig.pose.boost > .3 else 0.0) * opt.shake; var nz: Vector3 = Vector3(sin(t * 61), sin(t * 53 + 2), sin(t * 47 + 4)) * (s * .9 + bz)
+	if fpv > .5: _first(real, nz); return
+	var yaw := cy + _cyw + kick_y; var pit := cp + kick; var dist := 14.6 + minf(4.5, p.vel.length() * .055) + (6.0 if lock and lock.h > 16 else 0.0); var focus := p.position + Vector3(0, 9.6, 0); var side := 3.2; var ta := get_viewport().get_visible_rect().size.aspect() < 1.0; dist *= zoom; dist += sway.z
 	if ta: side = 1.2; dist *= 1.35; focus.y += 1.5
 	if state == "intro": var k := smoothstep(0, 3.0, t); yaw += (1 - k) * 2.5; dist = lerpf(10, dist, k); pit = lerpf(.12, pit, k); side *= k
 	if state in ["end", "done"]: yaw += end_t * .22; dist += end_t * 1.4; pit = lerpf(pit, -.12, minf(1, end_t))
-	var f := Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)); var rt := Vector3(-cos(yaw), 0, sin(yaw)); cam_pos = cam_pos.lerp(focus, 1 - exp(-14 * real)); var sg := signf(side) if side != 0 else 1.0; var o := cam_pos + rt * sg * minf(absf(side), maxf(0, arena.ray(cam_pos, rt * sg, absf(side) + 1.5) - 1.5)); var L := minf(arena.ray(o, -f, dist + 2), arena.ray(cam_pos, -f, dist + 2)); var at := o - f * maxf(3, minf(dist, L - 1.8))
+	var f := Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)); var rt := Vector3(-cos(yaw), 0, sin(yaw)); cam_pos = cam_pos.lerp(focus, 1 - exp(-14 * real)); var ct := cam_pos + rt * sway.x + Vector3(0, sway.y, 0); var o := ct + rt * minf(side, maxf(0, arena.ray(ct, rt, side + 1.5) - 1.5)); var L := minf(arena.ray(o, -f, dist + 2), arena.ray(ct, -f, dist + 2)); var at := o - f * maxf(3, minf(dist, L - 1.8))
 	for i in 6:
 		if not arena.inside(at - f * 1.2): break
 		at = at.lerp(o, .3)
-	at.y = maxf(1.2, at.y); var s := tr * tr; cam.global_position = at + Vector3(sin(t * 61), sin(t * 53 + 2), sin(t * 47 + 4)) * s * .9; cam.look_at(at + f * 30, Vector3.UP); cam.rotate_object_local(Vector3.BACK, sin(t * 40) * s * .03 - (p.rig.pose.side * .0006)); cam.fov = 58 + fov_kick + minf(6, p.vel.length() * .05)
+	at.y = maxf(1.2, at.y); cam.global_position = at + nz; cam.look_at(at + f * 30, Vector3.UP); cam.rotate_object_local(Vector3.BACK, sin(t * 40) * s * .03 + _roll); cam.fov = 58 + fov_kick + minf(8, p.vel.length() * .075)
+
+
+## 駕駛艙視角：鏡頭在機體胸口，儀表板以自己的慣性跟隨視線，隨步伐與受擊晃動
+func _fp(on: bool) -> void:
+	if on == _fpon: return
+	_fpon = on
+	if not cockpit: cockpit = Cockpit.new().setup(); cam.add_child(cockpit)
+	cockpit.visible = on; player.rig.first(on)
+func _first(real: float, nz: Vector3) -> void:
+	var p := player; var yaw := cy + kick_y; var pit := cp + kick; var f := Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)); var rt := Vector3(-cos(yaw), 0, sin(yaw)); var rig := p.rig; var bob: Vector3 = rig.body.position - rig.rest; var at := p.position + Vector3(0, rig.tall * .87 * p.sc, 0) + Vector3(sin(p.yaw), 0, cos(p.yaw)) * 1.3 + Vector3(0, bob.y * .75 + sway.y * .35, 0) + rt * (bob.x * .8 + sway.x * .3) - f * sway.z * .22
+	if arena.inside(at + f * .9): at -= f * 1.8
+	cam_pos = cam_pos.lerp(p.position + Vector3(0, 9.6, 0), 1 - exp(-14 * real)); cam.global_position = at + nz * .5; cam.look_at(at + f * 30, Vector3.UP); cam.rotate_object_local(Vector3.BACK, _roll * 1.2 + bob.x * .03); cam.fov = 66 + fov_kick * .8 + minf(6, p.vel.length() * .06)
+	var a := cam.global_rotation; var d := Vector2(wrapf(a.y - _lag.x, -PI, PI), a.x - _lag.y); d = Vector2(clampf(d.x, -.09, .09), clampf(d.y, -.06, .06)); _lag = Vector2(a.y - d.x * exp(-9 * real), a.x - d.y * exp(-9 * real))
+	cockpit.position = Vector3(sway.x * -.02, sway.y * .035 + sin(t * 47) * tr * tr * .02, sway.z * -.012); cockpit.rotation = Vector3(-d.y * .7 - kick * .6, -d.x * .7, -_roll * .5); cockpit.tick(self)

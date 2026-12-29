@@ -26,6 +26,7 @@ func _ready() -> void:
 	if o.has("shots"): shots = Array(o.shots.split(",")).map(func(x: String) -> float: return float(x))
 	var so := {"kind": "mission", "id": id, "diff": 0} if id.begins_with("m") else {"kind": "arena", "i": int(id.substr(1)) - 1} if id.begins_with("a") else {"kind": "endless", "theme": id}
 	B = Battle.new(); add_child(B); B.setup(Sv.make_cfg(so)); B.ended.connect(func(r: Dictionary) -> void: print("END t=%.1f " % B.t, r); get_tree().quit()); B.banner.connect(func(t: String, s: String, _k: String) -> void: print("%.1f [%s/%s]" % [B.t, t, s])); B.buff_pick.connect(func() -> void: B.apply_buff("dmg"))
+	if o.has("view"): Sv.s.set.view = int(o.view)
 	if o.has("god"): B.player.max_hp *= 50; B.player.hp = B.player.max_hp
 func bot() -> Dictionary:
 	var p := B.player; var c := {"mx": sin(B.t * .9), "mz": .4, "lx": 0.0, "ly": 0.0, "boost": true, "dash": randf() < .008 or B.threat(p) and randf() < .06, "jump": fmod(B.t, 5) < .7, "right": true, "left": false, "shoulder": fmod(B.t, 3) < .1, "cast": -1, "od": p.od >= 100, "lock": false, "reload": false}

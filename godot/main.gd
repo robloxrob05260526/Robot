@@ -5,7 +5,10 @@ var hangar: Hangar; var menu: Menu; var hud: Hud; var pad: Pad; var battle: Batt
 
 
 func _ready() -> void:
-	get_tree().auto_accept_quit = false; get_tree().quit_on_go_back = false; get_tree().root.size_changed.connect(_fit); _fit(); Gfx.apply(); hangar = Hangar.new(); add_child(hangar); hangar.fit(); hangar.enter(); pad = Pad.new(); add_child(pad); add_child(ui); hud = Hud.new(pad); ui.add_child(hud); menu = Menu.new(hangar); ui.add_child(menu); menu.go("title"); Au.music("hangar")
+	get_tree().auto_accept_quit = false; get_tree().quit_on_go_back = false; get_tree().root.size_changed.connect(_fit); _fit(); Gfx.apply(); hangar = Hangar.new(); add_child(hangar); hangar.fit(); hangar.enter(); pad = Pad.new(); add_child(pad); add_child(ui); hud = Hud.new(pad); ui.add_child(hud); menu = Menu.new(hangar); ui.add_child(menu); menu.go("title"); Au.music("hangar"); Pad.rebind()
+	if OS.has_feature("windows") or OS.has_feature("linuxbsd") and not OS.has_feature("editor"):  # 電腦版：第一次啟動用全螢幕與最高畫質
+		if not Sv.s.set.pc: Sv.s.set.pc = true; Sv.s.set.q = 2; Gfx.quality = 2; Gfx.apply(); Sv.store()
+		if Sv.s.set.get("full", true) and not OS.has_environment("SF_DENS"): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	menu.sortie.connect(start); menu.keys.connect(func(done: Callable) -> void: hud.edit_keys(done)); menu.resume.connect(resume); menu.restart.connect(func() -> void: start(cur)); menu.retreat.connect(func() -> void: battle.quit()); menu.home.connect(home); pad.pause.connect(pause); menu.resized.connect(func() -> void: hud.ins = menu.ins; hud.resize())
 	Sv.changed.connect(func() -> void: if menu.visible and not battle: hangar.fit())
 	Gfx.filled.connect(func() -> void: if not battle: hangar.fit())
@@ -24,6 +27,14 @@ func _notification(w: int) -> void:
 			if battle and not battle.paused: pause()
 			elif menu and not menu.back(): Sv.store(); get_tree().quit()
 		NOTIFICATION_WM_CLOSE_REQUEST: Sv.store(); get_tree().quit()
+
+
+## 全螢幕：F11、Alt+Enter 或設定頁
+static func full() -> void:
+	var on := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]; DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if on else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	if not OS.has_feature("web"): Sv.s.set.full = not on; Sv.store()
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_F11 or e.keycode == KEY_ENTER and e.alt_pressed): full(); get_viewport().set_input_as_handled()
 
 
 func pause() -> void:

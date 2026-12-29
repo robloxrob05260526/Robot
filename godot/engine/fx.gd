@@ -106,7 +106,7 @@ func _burn_tick(dt: float) -> void:
 	for x in range(_burns.size() - 1, -1, -1):
 		var b: Dictionary = _burns[x]; b.t -= dt; b.f -= dt; b.k -= dt; var s: float = b.s
 		if b.t <= 0: _burns.remove_at(x); continue
-		if b.f <= 0: b.f = .36 / dens; var o := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * s * .7; p(b.p + o, Vector3(randf_range(-.25, .25), 1, randf_range(-.25, .25)) * .5, s * randf_range(1.2, 2.0), s * 1.5, randf_range(.9, 1.4), Color(1, .9, .8), FLAME, false, -1.9)
+		if b.f <= 0: b.f = .2 / dens; var o := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * s * .45; p(b.p + o, Vector3(randf_range(-.25, .25), 1, randf_range(-.25, .25)) * .5, s * randf_range(1.7, 2.8), s * 2.0, randf_range(.9, 1.4), Color(1, .9, .8), FLAME, false, -1.9)
 		if b.k <= 0: b.k = .3 / dens; p(b.p + Vector3(0, s * 2.2, 0), Vector3(randf_range(.5, 2.5), randf_range(5, 8), randf_range(-.6, .6)), s * 1.4, s * 5.5, randf_range(2, 3), Color(.12, .115, .11), WISP, false, 0, .35, 0, .7); embers(b.p, 1, .4)
 func wreck(at: Vector3, c: int, s := 1.0, col := Color(.2, .2, .2)) -> void:
 	for q in n(c): var v := dirr() * randf_range(10, 30) * sqrt(s); v.y = absf(v.y) + 8; chunk(at + rnd(s), v, Vector3(randf_range(.2, .9), randf_range(.1, .5), randf_range(.2, 1.1)) * s, randf_range(2.2, 4), col * randf_range(.6, 1.4), 1.0)

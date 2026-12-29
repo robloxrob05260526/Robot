@@ -4,7 +4,7 @@ Godot 4.7.1、GDScript、相容渲染器（OpenGL ES 3），同一份專案輸�
 
 | 路徑 | 內容 |
 | --- | --- |
-| `engine/` | 遊戲框架：機體骨架與步行 IK（`rig`）、單位與機甲（`unit`、`mech`、`machine`）、戰鬥（`battle`）、AI、技能、粒子特效（`fx`）、駕駛艙（`cockpit`）、戰場生成（`arena`）、材質與畫質（`gfx`）、存檔與養成（`save`） |
+| `engine/` | 遊戲框架：機體骨架與步行 IK（`rig`）、單位與機甲（`unit`、`mech`、`machine`）、戰鬥（`battle`）、AI、技能、粒子特效（`fx`）、駕駛艙（`cockpit`）、戰場生成（`arena`）、材質與畫質（`gfx`）、存檔與養成（`save`）、機甲自訂（`look`） |
 | `shaders/` | 機體塗裝磨損、地面、天空、光束、衝擊、爆煙等著色器 |
 | `ui/` | 整備場、選單、戰鬥介面、輸入（觸控、鍵鼠、手把）、抽獎演出 |
 | `assets/`、`data/` | 模型、貼圖、音訊；零件、關卡、技能數值與授權清單 |
@@ -30,6 +30,14 @@ python3 pipeline/web.py <複本>/build/web <輸出> web/boot.jpg
 Android 與 Windows 用 `--export-release android <apk>`、`--export-release windows <exe>`。
 
 特效圖集由 `pipeline/fx_atlas.py` 產生；`fx_*` 貼圖是預乘透明，匯入時不可開啟 `fix_alpha_border`，否則煙塵會有亮邊。
+
+## 機甲自訂
+
+`engine/look.gd` 是資料與規則（塗裝、標誌、外型、外掛、武器外觀、解鎖條件），`ui/custom.gd` 是畫面，`shaders/look.gdshader` 是玩家專用的塗裝著色器。外觀放在存檔的 `look`，組裝時由 `Sv.spec()` 帶出，只影響外觀，不影響數值；外來資料一律先經過 `Look.clean()`。
+
+新增或更換機體模型後要重跑 `python3 pipeline/marks.py`，重新量測可貼標誌的位置與貼圖亮度（`data/marks.json`）；加上 `@iconify-json/game-icons` 的 `icons.json` 路徑則會連同標誌圖集一起重製。
+
+檢查：`godot --headless --path . res://tests/custom.tscn`（資料與存檔）；`tests/look.tscn`（多台並排截圖）；`tests/shoot.tscn -- <輸出> look`（縮圖）。
 
 操控測試（真實鍵鼠事件）：`godot --path . --fixed-fps 60 res://tests/drive.tscn`
 

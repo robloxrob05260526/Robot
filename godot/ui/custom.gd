@@ -13,7 +13,7 @@ static func lk() -> Dictionary: return Sv.s.look
 static func view() -> String:
 	match tab:
 		"paint": return {"all": "full", "gun": "right"}.get(reg, reg)
-		"mark": return {"armR": "arms", "armL": "armL", "chest": "core", "back": "booster", "legR": "legs", "legL": "legs"}[pos]
+		"mark": return {"armR": "armR", "armL": "arms", "chest": "core", "back": "booster", "legR": "legs", "legL": "legs"}[pos]
 		"body": return {"back": "booster", "arm": "arms", "hip": "hip", "ant": "booster"}.get(slot, slot)
 		"gun": return gun
 	return "full"

@@ -55,14 +55,18 @@ void fragment() {
 	float fr = clamp(dot(NORMAL, VIEW), 0.0, 1.0); c = mix(c, mix(pat.rgb, c, smoothstep(0.25, 0.85, fr)), fin.w);
 	float m = max(mark(0, lnm), mark(1, lnm)); c = mix(c, mcol.rgb, m);
 	vec2 q = n.xy * 2.0 - 1.0; float edge = clamp(length(q) * 1.6, 0.0, 1.0);
-	float nw = ln3(lp * 5.3) * 0.5 + ln3(lp * 14.0) * 0.32 + ln3(lp * vec3(31.0, 9.0, 31.0)) * 0.18; float chip = wear > 0.0 ? smoothstep(0.0, 0.05, nw + edge * 0.22 - (1.0 - wear * 0.36)) : 0.0;
+	float chip = 0.0;
+	if (wear > 0.0) { float nw = ln3(lp * 5.3) * 0.5 + ln3(lp * 14.0) * 0.32 + ln3(lp * vec3(31.0, 9.0, 31.0)) * 0.18; chip = smoothstep(0.0, 0.05, nw + edge * 0.22 - (1.0 - wear * 0.36)); }
 	vec3 a = mix(a0 * bright, c * vp, max(wp, m * (1.0 - gl))); a = mix(a, sec.rgb * vs, ws * (1.0 - m));
 	float pw = max(wp, m); float rough = mix(o.g, clamp(fin.x + (o.g - 0.5) * 0.3, 0.08, 1.0), pw); float met = mix(o.b * 0.92, fin.y, pw); rough = mix(rough, clamp(fin.x + 0.12, 0.2, 0.85), ws * 0.6); met = mix(met, max(fin.y * 0.7, 0.1), ws * 0.6);
 	a = mix(a, vec3(0.2, 0.196, 0.19), chip * pw); rough = mix(rough, 0.42, chip * pw); met = mix(met, 0.65, chip * pw);
-	float gr = dirt > 0.0 ? dirt * smoothstep(0.35, 0.8, ln3(lp * vec3(3.2, 0.7, 3.2)) * 0.6 + ln3(lp * 1.3 + 9.0) * 0.4 + (0.47 - vp) * 0.4 + dirt * 0.18) : 0.0;
+	float gr = 0.0;
+	if (dirt > 0.0) { gr = dirt * smoothstep(0.35, 0.8, ln3(lp * vec3(3.2, 0.7, 3.2)) * 0.6 + ln3(lp * 1.3 + 9.0) * 0.4 + (0.47 - vp) * 0.4 + dirt * 0.18); }
 	a = mix(a, a * 0.25 + vec3(0.024, 0.019, 0.013), gr * 0.85); rough = mix(rough, 0.92, gr * 0.8); met *= 1.0 - gr * 0.6;
 	a = mix(a, dust_col, dust * smoothstep(0.1, 0.9, wy) * 0.55);
-	float b = burn * smoothstep(0.75 - burn * 0.55, 0.95, ln3(lp * 1.3) * 0.65 + ln3(lp * 4.1) * 0.35 + burn * 0.25); a = mix(a, vec3(0.012), b * 0.92);
+	float b = 0.0;
+	if (burn > 0.0) { b = burn * smoothstep(0.75 - burn * 0.55, 0.95, ln3(lp * 1.3) * 0.65 + ln3(lp * 4.1) * 0.35 + burn * 0.25); }
+	a = mix(a, vec3(0.012), b * 0.92);
 	ALBEDO = a; ROUGHNESS = clamp(mix(rough, 0.95, b), 0.08, 1.0); METALLIC = met * (1.0 - b); SPECULAR = mix(0.45, fin.z, pw);
 	NORMAL_MAP = vec3(n.xy, sqrt(max(0.0, 1.0 - dot(q, q))) * 0.5 + 0.5);
 	float f = pow(1.0 - fr, 2.5); vec3 e = mix(a0, glow.rgb * max(max(a0.r, a0.g), a0.b), glow_tint) * o.r * emit * (1.0 - b);

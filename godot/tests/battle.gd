@@ -5,7 +5,8 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false  # 需搭配 --fixed-fps；沒有使用 GPU 粒子
 	Gfx.quality = 2; Gfx.get_tree().root.mesh_lod_threshold = 2.5; var A := OS.get_cmdline_user_args(); dir = A[0]; var id := A[1]; lim = float(A[2]); var o := {}
 	for x in A.slice(3): o[x.split("=")[0]] = x.split("=")[1]
-	Sv.s = Sv.blank(); Sv.s.set.sfx = 0.0; Sv.s.set.music = 0.0; seed(int(o.get("seed", "1")))
+	Sv.s = Sv.blank(); if OS.has_environment("LOOK"): Sv.s.look = Look.clean(JSON.parse_string(OS.get_environment("LOOK")))
+	Sv.s.set.sfx = 0.0; Sv.s.set.music = 0.0; seed(int(o.get("seed", "1")))
 	if o.has("all"):
 		var S: String = o.all; Sv.s.items = []; var u := 1
 		for k in Sv.SLOTS:

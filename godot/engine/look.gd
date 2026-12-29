@@ -140,7 +140,8 @@ static func tint(m: ShaderMaterial, src: String, reg: String, lk: Dictionary, bo
 	m.shader = SH; var L: Array = db().lum.get(src, [.1, .1, 1]); m.set_shader_parameter("lum", Vector3(maxf(L[0], .01), maxf(L[1], .01), L[2])); m.set_shader_parameter("tm", Gfx.tex("tex/mark.webp")); m.set_shader_parameter("stock", 1.0 if p.get("off", false) else 0.0)
 	if not p.get("off", false):
 		for c in ["pri", "sec", "pat", "glow"]: m.set_shader_parameter(c, DB.hex(p[c]))
-		m.set_shader_parameter("kind", p.k); m.set_shader_parameter("size", p.ks); m.set_shader_parameter("fin", FIN[p.fin][2]); m.set_shader_parameter("wear", p.wear); m.set_shader_parameter("dirt", p.dirt); m.set_shader_parameter("glow_tint", .75); m.set_shader_parameter("emit", 1.5)
+		m.set_shader_parameter("kind", p.k); m.set_shader_parameter("size", p.ks); m.set_shader_parameter("fin", FIN[p.fin][2]); var hi := Gfx.quality > 0; m.set_shader_parameter("wear", p.wear if hi else 0.0); m.set_shader_parameter("dirt", p.dirt if hi else 0.0);  # 流暢畫質省略掉漆與油污
+		m.set_shader_parameter("glow_tint", .75); m.set_shader_parameter("emit", 1.5)
 	else: m.set_shader_parameter("emit", 2.2); m.set_shader_parameter("wear", 0.0); m.set_shader_parameter("dirt", 0.0); m.set_shader_parameter("glow_tint", 0.0)
 	var o := PackedVector4Array(); var r := PackedVector3Array(); var u := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedVector3Array()
 	for i in 2:

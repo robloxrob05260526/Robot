@@ -34,7 +34,7 @@ func toast(t: String, bad := false) -> void:
 
 
 func go(s: String) -> void:
-	if s == "gear" and not Gfx.full:
+	if s in ["gear", "paint"] and not Gfx.full:
 		var l := K.text("", 26, K.AMB, true); var on := [true]; var close := modal("裝備素材下載中", [K.text("其餘機體的模型正在下載，完成後會自動開啟。", 22, K.INK, false, true), l]); l.tree_exited.connect(func() -> void: on[0] = false); await Gfx.wait_full(func(p: int) -> void: if on[0]: l.text = "%d%%" % p)
 		if not on[0]: return
 		close.call()
@@ -44,10 +44,10 @@ func go(s: String) -> void:
 	call("p_" + s)
 	for sc in _all(page, "ScrollContainer"):
 		if same: _restore(sc, _sc.get(s + "/" + sc.name, 0))
-	var v := {"title": "title", "hub": "hub", "gear": slot}.get(s, "full") as String
+	var v := {"title": "title", "hub": "hub", "gear": slot, "paint": Custom.view()}.get(s, "full") as String
 	if v != _view_seen: hangar.look(v); _view_seen = v
-	hangar.off = Vector2(0, .1) if port else Vector2(.17, 0) if s == "title" else Vector2(-.16, 0) if s == "hub" else Vector2(-.3, 0)
-	if port and s not in ["title", "hub"]: hangar.off.y = .29
+	hangar.off = Vector2.ZERO if s == "photo" else Vector2(0, .1) if port else Vector2(.17, 0) if s == "title" else Vector2(-.16, 0) if s == "hub" else Vector2(-.3, 0)
+	if port and s not in ["title", "hub", "photo"]: hangar.off.y = .29
 	if not same: page.modulate.a = 0; create_tween().tween_property(page, "modulate:a", 1.0, .16)
 func _restore(sc: ScrollContainer, v: int) -> void:
 	await get_tree().process_frame
@@ -61,12 +61,15 @@ func re() -> void: Sv.store(); go(screen)
 func _unhandled_input(e: InputEvent) -> void:
 	if not visible: return
 	if e is InputEventMouseMotion and e.button_mask & 1: hangar.turn(e.relative.x)
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: hangar.zoom_by(.92 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.087)
+	if e is InputEventMagnifyGesture: hangar.zoom_by(1 / e.factor)
 	if e.is_action_pressed("ui_cancel"): back()
 func back() -> bool:
 	if modals.get_child_count():
 		var m := modals.get_child(-1)
 		if not m.get_meta("keep", false): m.queue_free()
 		return true
+	if visible and screen == "photo": hangar.act = ""; Custom.act = ""; go("paint"); return true
 	if visible and screen not in ["title", "hub"]: go("hub"); return true
 	return false
 
@@ -117,7 +120,7 @@ func p_hub() -> void:
 	else: top = K.col([K.row([K.panel(wallet(), dk), K.grow(K.gap()), K.btn(K.ic("full", 28), full, "dark"), K.btn(K.ic("gear", 28), func() -> void: go("set"), "dark")], 10), K.row([pilot])], 10)
 	page.add_child(top); top.set_anchors_and_offsets_preset(PRESET_TOP_WIDE); top.offset_left = 18 + ins.x; top.offset_right = -18 - ins.z; top.offset_top = 14 + ins.y
 	var tw := (W - 36 - 20) / 3 if port else 178.0; var g := K.grid([], 3, 10)
-	for x: Array in [["gear", "裝備", "p_" + str(Sv.worn("core").id), fresh], ["skill", "技能", "s_salvo", s.sk.tix > 0], ["shop", "商店", "p_" + str(Sv.worn("right").id), false], ["talent", "天賦", "p_" + str(Sv.worn("head").id), s.tp > 0], ["paint", "塗裝", "p_" + str(Sv.worn("arms").id), false], ["ach", "成就", "a8", ready]]: g.add_child(_tile(x[1], x[2], x[3], tw, go.bind(x[0])))
+	for x: Array in [["gear", "裝備", "p_" + str(Sv.worn("core").id), fresh], ["skill", "技能", "s_salvo", s.sk.tix > 0], ["shop", "商店", "p_" + str(Sv.worn("right").id), false], ["talent", "天賦", "p_" + str(Sv.worn("head").id), s.tp > 0], ["paint", "自訂", "p_" + str(Sv.worn("arms").id), Custom.has_new()], ["ach", "成就", "a8", ready]]: g.add_child(_tile(x[1], x[2], x[3], tw, go.bind(x[0])))
 	var gw := tw * 3 + 20; var img := K.pic("m%d" % (maxi(0, nx) + 1), gw - 6, 178 if not port else 230); var hb := K.col([K.text((DB.chapters[int(DB.missions[nx].ch)].name as String).replace("　", "・") if nx >= 0 else "全劇情完成", 19, Color(1, 1, 1, .8)), K.text(DB.missions[nx].title if nx >= 0 else "挑戰更高難度", 34, Color.WHITE, true)], 0)
 	var shade := TextureRect.new(); var gr := GradientTexture2D.new(); gr.gradient = Gradient.new(); gr.gradient.set_color(0, Color(0, 0, 0, 0)); gr.gradient.set_color(1, Color(0, 0, 0, .82)); gr.fill_from = Vector2(0, .25); gr.fill_to = Vector2(0, 1); shade.texture = gr; shade.stretch_mode = TextureRect.STRETCH_SCALE; shade.mouse_filter = MOUSE_FILTER_IGNORE
 	var st := Control.new(); st.custom_minimum_size = img.custom_minimum_size; st.mouse_filter = MOUSE_FILTER_IGNORE; st.clip_contents = true
@@ -335,19 +338,8 @@ func _rates() -> void:
 
 
 # ── 塗裝、天賦、成就 ──
-func p_paint() -> void:
-	var s: Dictionary = Sv.s; var g := K.grid([], 4, 10)
-	var none := K.btn("原廠塗裝", func() -> void: s.custom = false; hangar.fit(true); re(), "" if s.custom else "on")
-	for p: Dictionary in DB.paints:
-		var sw := K.row([], 0)
-		for k in ["pri", "sec", "glow"]: var c := ColorRect.new(); c.color = DB.hex(p.paint[k]); c.custom_minimum_size = Vector2(30, 46); c.mouse_filter = MOUSE_FILTER_IGNORE; sw.add_child(K.grow(c))
-		var l := K.text(p.name, 20, K.INK, true); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var on: bool = s.custom and ["pri", "sec", "glow"].all(func(k: String) -> bool: return int(s.paint[k]) == int(p.paint[k])); var b := K.Tap.new(K.col([sw, l], 6), "on" if on else "dark", 8, 8); b.pressed.connect(func() -> void: s.paint = (p.paint as Dictionary).duplicate(); s.custom = true; hangar.fit(true); re(), CONNECT_DEFERRED); g.add_child(K.grow(b))
-	var cu := K.col([], 16)
-	for x: Array in [["pri", "主裝甲"], ["sec", "副裝甲"], ["glow", "光學發光"]]:
-		var c := DB.hex(s.paint[x[0]]); var sw := ColorRect.new(); sw.color = c; sw.custom_minimum_size = Vector2(54, 54); var v := [c.h, c.s, c.v]; var bars := K.row([], 14)
-		for q in 3: bars.add_child(K.grow(K.col([K.text(["色相", "飽和", "明度"][q], 18, K.DIM), Slide.make(v[q], 0, 1, func(z: float, end: bool) -> void: v[q] = z; var nc := Color.from_hsv(v[0], v[1], v[2]); sw.color = nc; s.paint[x[0]] = nc.to_rgba32() >> 8; s.custom = true; hangar.repaint(); if end: Sv.store())], 0)))
-		cu.add_child(K.row([sw, K.text(x[1], 22, K.INK, true), K.grow(bars)], 14))
-	panel("塗裝", K.col([none, h2("預設方案"), g, h2("自訂配色"), cu], 14))
+func p_paint() -> void: Custom.page(self)
+func p_photo() -> void: Custom.photo(self)
 func p_talent() -> void:
 	var s: Dictionary = Sv.s; var used := 0
 	for k in s.talents: used += int(s.talents[k])

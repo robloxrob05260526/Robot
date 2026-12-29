@@ -2,8 +2,8 @@ class_name Hangar extends Node3D
 ## 整備場：白天的停機坪，展示目前的機體；介面會指定鏡頭看哪個部位、讓出哪一側畫面
 
 ## 每個檢視的鏡頭：機體朝向、距離、注視高度、鏡頭高度、視角
-const VIEW := {"title": [.42, 14.5, 7.2, 1.6, 44], "hub": [.5, 23, 5.6, 4.6, 36], "full": [.32, 24, 5.4, 5.5, 36], "head": [.45, 11, 8.6, 9.0, 32], "core": [.28, 14, 7.2, 8.0, 34], "arms": [-.95, 16, 6.4, 7.0, 34], "legs": [.4, 16, 3.0, 4.6, 34], "booster": [2.65, 16, 7.0, 9.0, 34], "generator": [2.5, 14, 6.4, 8.0, 34], "right": [-.85, 17, 5.2, 6.4, 36], "left": [.95, 17, 5.2, 6.4, 36], "shoulder": [.7, 14, 8.4, 10.6, 34]}
-var cam := Camera3D.new(); var rig: Rig; var view := "title"; var off := Vector2.ZERO; var _o := Vector2.ZERO; var _c := [.42, 14.5, 7.2, 1.6, 44.0]; var _spin := 0.0; var _key := ""; var flash := 0.0; var t := 0.0; var env := Environment.new(); var sun := DirectionalLight3D.new(); var table := Node3D.new(); var _idle := 0.0
+const VIEW := {"title": [.42, 14.5, 7.2, 1.6, 44], "hub": [.5, 23, 5.6, 4.6, 36], "full": [.32, 24, 5.4, 5.5, 36], "head": [.45, 11, 8.6, 9.0, 32], "core": [.28, 14, 7.2, 8.0, 34], "arms": [-.95, 16, 6.4, 7.0, 34], "legs": [.4, 16, 3.0, 4.6, 34], "booster": [2.65, 16, 7.0, 9.0, 34], "generator": [2.5, 14, 6.4, 8.0, 34], "right": [-.85, 17, 5.2, 6.4, 36], "left": [.95, 17, 5.2, 6.4, 36], "shoulder": [.7, 14, 8.4, 10.6, 34], "armL": [.95, 16, 6.4, 7.0, 34], "hip": [-.8, 17, 4.6, 5.6, 34]}
+var cam := Camera3D.new(); var rig: Rig; var view := "title"; var off := Vector2.ZERO; var _o := Vector2.ZERO; var _c := [.42, 14.5, 7.2, 1.6, 44.0]; var _spin := 0.0; var _key := ""; var flash := 0.0; var t := 0.0; var env := Environment.new(); var sun := DirectionalLight3D.new(); var table := Node3D.new(); var _idle := 0.0; var zoom := 1.0; var act := ""; var _at := 0.0
 
 
 func _init() -> void:
@@ -30,15 +30,24 @@ func fit(fx := false) -> void:
 	if fx: flash = 1.0
 func repaint() -> void:
 	if not rig: return
-	rig.paint(Sv.s.paint, .92, .5); _key = ""
-func look(v: String) -> void: view = v; _spin = 0.0
+	rig.relook(Sv.s.look.duplicate(true)); _key = JSON.stringify(Sv.spec())
+func look(v: String) -> void: view = v; _spin = 0.0; zoom = 1.0
+func zoom_by(k: float) -> void: zoom = clampf(zoom * k, .5, 1.5)
 func turn(dx: float) -> void: _spin += dx * .008; _idle = 0.0
 
 
 func _process(dt: float) -> void:
 	t += dt; _idle += dt; var V: Array = VIEW[view]; var k := 1 - exp(-6 * dt); _c[0] = lerp_angle(_c[0], V[0] + _spin, k)
-	for i in range(1, 5): _c[i] = lerpf(_c[i], V[i], k)
+	for i in range(1, 5): _c[i] = lerpf(_c[i], V[i] * (zoom if i == 1 else 1.0), k)
 	_o = _o.lerp(off, k); table.rotation.y = _c[0]; cam.fov = _c[4]; cam.position = Vector3(0, _c[3], _c[1]); cam.look_at(Vector3(0, _c[2], 0)); var hh: float = tan(deg_to_rad(_c[4] / 2)) * _c[1]; var sz := get_viewport().get_visible_rect().size
 	if sz.y > sz.x: cam.position.z *= 1.25
 	cam.h_offset = -_o.x * hh * 2 * sz.x / sz.y; cam.v_offset = -_o.y * hh * 2
-	if rig: rig.pose.aim_r = .25 + .1 * sin(t * .5); rig.pose.yaw = sin(t * .4) * .12; rig.update(dt); flash = lerpf(flash, 0, 1 - exp(-4 * dt)); rig.set_all("flash", flash * .6)
+	if rig: _act(dt); rig.pose.yaw = sin(t * .4) * .12; rig.update(dt); flash = lerpf(flash, 0, 1 - exp(-4 * dt)); rig.set_all("flash", flash * .6)
+## 展示動作：待機、瞄準、揮刀、衝刺、升空
+func _act(dt: float) -> void:
+	var p := rig.pose; _at += dt; p.aim_r = .25 + .1 * sin(t * .5); p.aim_l = 0; p.boost = 0; p.fwd = 0; p.vy = 0; p.grounded = true; p.melee_stage = -1; p.pitch = 0; rig.position.y = lerpf(rig.position.y, 1.6 if act == "fly" else 0.0, 1 - exp(-4 * dt))
+	match act:
+		"aim": p.aim_r = 1; p.aim_l = 1; p.pitch = .12 + sin(t * .7) * .06
+		"slash": var c := fposmod(_at, 3.6); p.melee_stage = int(c / .75) if c < 2.25 else -1; p.melee_t = fposmod(c, .75) / .75; p.melee_last = p.melee_stage == 2
+		"dash": p.fwd = 42; p.boost = 1; p.aim_r = 1
+		"fly": p.grounded = false; p.vy = 9; p.boost = .8; p.fwd = 12; p.aim_r = 1

@@ -13,7 +13,7 @@ func blank() -> Dictionary:
 	for i in ids.size(): items.append({"uid": i + 1, "id": ids[i], "lv": 0, "rar": 0, "aff": []}); eq[DB.parts[ids[i]].slot] = i + 1
 	var ld := {}
 	for f in DB.frames: ld[f] = [null, null, null]
-	return {"v": 1, "at": 0, "credits": 6000, "alloy": 20, "chips": 0, "exp": 0, "lv": 1, "tp": 0, "items": items, "next": 10, "eq": eq, "presets": [null, null, null], "paint": (DB.paints[0].paint as Dictionary).duplicate(), "talents": {}, "clear": {}, "arena": 0, "endless": 0, "score": 0, "custom": false,
+	return {"v": 1, "at": 0, "credits": 6000, "alloy": 20, "chips": 0, "exp": 0, "lv": 1, "tp": 0, "items": items, "next": 10, "eq": eq, "presets": [null, null, null], "paint": (DB.paints[0].paint as Dictionary).duplicate(), "talents": {}, "clear": {}, "arena": 0, "endless": 0, "score": 0, "custom": false, "look": Look.blank(), "looks": [null, null, null, null], "look_got": [], "look_seen": [],
 		"stats": {"kills": 0, "bosses": 0, "dodges": 0, "staggers": 0, "melee": 0, "sorties": 0, "wins": 0, "dmg": 0, "upgrades": 0, "time": 0, "ods": 0}, "ach": {}, "shop": {"day": "", "items": [], "sold": []}, "daily": "", "tut": false, "sk": {"own": {}, "load": ld, "tix": 10, "sr": 0, "ur": 0, "n": 0},
 		"set": {"q": 1, "qset": false, "music": .6, "sfx": .85, "sens": 1.0, "invert": false, "shake": 1.0, "autoLock": true, "autoFire": false, "numbers": true, "vibrate": true, "view": 0, "walk": false, "keys": {}, "full": true, "pc": false, "lefty": false, "btn": 1.0, "op": .9, "pos": {}}}
 
@@ -55,6 +55,12 @@ func sanitize(r: Variant) -> Dictionary:
 			var x: Variant = item.call(i)
 			if x: o.shop.items.append(x)
 	o.daily = str(r.get("daily", "")); o.tut = bool(r.get("tut", false)); o.custom = bool(r.get("custom", r.has("paint") and JSON.stringify(o.paint) != JSON.stringify(n.paint)))
+	if r.get("look") is Dictionary: o.look = Look.clean(r.look)
+	elif o.custom:  # 舊存檔只有三色塗裝
+		o.look.on = true
+		for k in ["pri", "sec", "glow"]: o.look.reg.all[k] = clampi(int(o.paint[k]), 0, 0xffffff)
+	for i in 4: if r.get("looks") is Array and r.looks.size() > i and r.looks[i] is Dictionary: o.looks[i] = Look.clean(r.looks[i])
+	for k in ["look_got", "look_seen"]: if r.get(k) is Array: o[k] = r[k].filter(func(v: Variant) -> bool: return v is String).slice(0, 200)
 	if r.get("set") is Dictionary:
 		for k in o.set:
 			if r.set.has(k) and typeof(r.set[k]) == typeof(o.set[k]): o.set[k] = r.set[k]
@@ -153,7 +159,8 @@ func frame(sv := s) -> Dictionary:
 func spec(sv := s) -> Dictionary:
 	var g := func(k: String) -> String: return DB.KIT[DB.parts[worn(k, sv).id].series]
 	var w := func(k: String) -> String: return DB.parts[worn(k, sv).id].weapon.model
-	return {"head": g.call("head"), "core": g.call("core"), "arms": g.call("arms"), "legs": g.call("legs"), "right": w.call("right"), "left": w.call("left"), "shoulder": w.call("shoulder"), "paint": sv.paint, "paint_k": .92 if sv.get("custom", false) else 0.0, "sec_k": .5 if sv.get("custom", false) else 0.0}
+	var o := {"head": g.call("head"), "core": g.call("core"), "arms": g.call("arms"), "legs": g.call("legs"), "right": w.call("right"), "left": w.call("left"), "shoulder": w.call("shoulder")}
+	Look.dress(o, sv.look.duplicate(true), DB.parts[worn("right", sv).id].weapon, DB.parts[worn("left", sv).id].weapon, DB.parts[worn("shoulder", sv).id].weapon); return o
 
 
 # ── 養成 ──
@@ -218,7 +225,9 @@ func rec_power(p: float, d: int) -> int: return roundi(base_power * .94 * sqrt(p
 
 ## o：{kind: mission/arena/endless, id, diff, i, theme}
 func make_cfg(o: Dictionary) -> Dictionary:
-	var c := {"frame": frame(), "spec": spec(), "skills": battle_skills(), "sortie": o, "tutorial": false, "ally": false, "time": 0.0, "mid": [], "outro": [], "intro": [], "diff": 0, "waves": []}
+	var fr := frame()
+	if s.look.beam >= 0: for k in ["right", "left", "shoulder"]: if fr[k].has("color"): fr[k].color = s.look.beam
+	var c := {"frame": fr, "spec": spec(), "skills": battle_skills(), "sortie": o, "tutorial": false, "ally": false, "time": 0.0, "mid": [], "outro": [], "intro": [], "diff": 0, "waves": []}
 	match o.kind:
 		"mission":
 			for m: Dictionary in DB.missions:

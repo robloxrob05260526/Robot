@@ -6,7 +6,8 @@ func _ready() -> void:
 	for i in 5: s.clear["m%d:0" % (i + 1)] = 1 + (i + 1) % 3
 	for i in 14: s.items.append(Sv.roll_item(3, 2))
 	for k in ["salvo", "rail", "nuke", "vortex", "shield", "blades"]: s.sk.own[k] = 2
-	s.sk.load.vanguard = ["salvo", "nuke", "vortex"]; s.talents = {"dmg": 4, "crit": 2}; M = load("res://main.tscn").instantiate(); add_child(M)
+	s.sk.load.vanguard = ["salvo", "nuke", "vortex"]; if OS.has_environment("LOOK"): s.look = Look.clean(JSON.parse_string(OS.get_environment("LOOK")))
+	s.talents = {"dmg": 4, "crit": 2}; M = load("res://main.tscn").instantiate(); add_child(M)
 	for i in 5: await get_tree().process_frame
 	for q in A[1].split(","): await shot(q)
 	get_tree().quit()
@@ -26,6 +27,19 @@ func shot(q: String) -> void:
 		"result": M.battle.win = true; M.battle.state = "done"; M._ended(M.battle.result())
 		"buff": m.visible = true; m.buff(func(_x: String) -> void: pass)
 		"draw": seed(int(a[2]) if a.size() > 2 else 9); m.go("skill"); m.pull(10); n = int(float(a[1]) * 60)
+		"custom":
+			Custom.tab = a[1]
+			if a.size() > 2:
+				match a[1]:
+					"paint": Custom.reg = a[2]
+					"mark": Custom.pos = a[2]
+					"body": Custom.slot = a[2]
+					"gun": Custom.gun = a[2]
+			m.go("paint")
+			if a.size() > 3:
+				await get_tree().process_frame; await get_tree().process_frame
+				for sc: ScrollContainer in m.page.find_children("*", "ScrollContainer", true, false): sc.scroll_vertical = int(a[3])
+		"photo": m.hangar.act = a[1]; m.go("photo"); n = 60
 		"tap": m._draw_page()
 		_:
 			m.close_all()

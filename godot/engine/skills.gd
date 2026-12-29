@@ -85,7 +85,7 @@ func cast(id: String, lv: int) -> String:
 		"quake":
 			a.dur = 1.5; p.hold = 1.0; p.inv = 1.2; Au.play("dash"); p.vel = F * 14 + Vector3.UP * 34; p.position.y += .5; fx.dust(p.position, 14, 1.6, 18); fx.telegraph(p.position.x + F.x * 8, p.position.z + F.z * 8, 26, .55); p.over = {"stage": 2, "t": .15}
 			a.seq = [[.36, func() -> void: p.vel = F * 10 + Vector3.DOWN * 90], [.56, func() -> void:
-				p.over = {"stage": 2, "t": .7}; var q := p.position + F * 5; q.y = 0; crack(q.x, q.z, 27); fx.wave(q, 46, .8); fx.dust(q, 30, 3, 36); rocks(q, 20, 34); big_boom(q + F * 12 + Vector3(0, 1, 0), 1.35); Au.play("slam"); B.shake(1); B.stop = .08
+				p.over = {"stage": 2, "t": .7}; var q := p.position + F * 5; q.y = 0; crack(q.x, q.z, 27); fx.wave(q, 46, .8); fx.dust(q, 22, 3, 40); rocks(q, 26, 36); big_boom(q + F * 12 + Vector3(0, 1, 0), 1.35); Au.play("slam"); B.shake(1); B.stop = .08
 				for i in 10: var an := i * TAU / 10; fx.dirt(q + Vector3(cos(an), 0, sin(an)) * 13, 2.2)
 				for e: Unit in near(q, 27):
 					hurt.call(e, 1, 260)

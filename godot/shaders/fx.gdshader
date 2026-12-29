@@ -27,7 +27,7 @@ void vertex() {
 		c.xy += o; gnd = vec2((INV_VIEW_MATRIX * c).y, st == 0.0 && add < 0.5 ? sz * 0.16 : 0.01); c.z += min(sz * 0.25, 4.0); POSITION = PROJECTION_MATRIX * c;
 		float fr = 0.0; float a = 1.0; vec2 a0; vec2 a1;
 		if (kind < 3.0) {
-			float f = 24.0 * pow(q, 0.8); fr = fract(f); float f1 = min(floor(f) + 1.0, 24.0); a0 = cell(floor(f), 5.0, 5.0, uv); a1 = cell(f1, 5.0, 5.0, uv); a = smoothstep(1.0, 0.5, q);
+			float f = 2.6 + 21.4 * pow(q, 0.8); fr = fract(f); float f1 = min(floor(f) + 1.0, 24.0); a0 = cell(floor(f), 5.0, 5.0, uv); a1 = cell(f1, 5.0, 5.0, uv); a = smoothstep(1.0, 0.5, q) * smoothstep(-0.02, 0.05, q);
 			if (kind > 0.0) { vec2 of = vec2(kind - 1.0, 0.0); a0 = (a0 + of) * 0.5; a1 = (a1 + of) * 0.5; }
 		} else if (kind < 5.0) {
 			bool fl = kind < 4.0; float n = fl ? 32.0 : 64.0; float f = mod(t * (fl ? 21.0 : 30.0) + rot * 40.0, n); fr = fract(f); vec2 of = vec2(kind - 3.0, 1.0); vec2 g = fl ? vec2(8.0, 4.0) : vec2(8.0);
@@ -36,7 +36,7 @@ void vertex() {
 			float id = kind - 8.0; float qd = floor(id / 16.0); a0 = (cell(mod(id, 16.0), 4.0, 4.0, uv) + vec2(mod(qd, 2.0), floor(qd / 2.0))) * 0.5; a1 = a0;
 			a = kind < 24.0 ? smoothstep(0.0, 0.12, q) * pow(1.0 - q, 1.3) : pow(1.0 - q, 0.8);
 		}
-		if (add < 0.5) a *= smoothstep(0.2, 0.85, -(VIEW_MATRIX * vec4(w, 1.0)).z / max(sz, 1.0)); // 太靠近鏡頭的煙塵淡掉，不擋視線
+		if (add < 0.5) { vec2 nr = kind > 58.0 && kind < 68.0 ? vec2(1.6, 3.2) : kind > 7.0 && kind < 24.0 ? vec2(0.5, 1.5) : vec2(0.2, 0.85); a *= smoothstep(nr.x, nr.y, -(VIEW_MATRIX * vec4(w, 1.0)).z / max(sz, 1.0)); } // 太靠近鏡頭的煙塵淡掉，不擋視線
 		uvs = vec4(a0, a1); col = COLOR; mode = vec4(fr, add, a, kind);
 	}
 }

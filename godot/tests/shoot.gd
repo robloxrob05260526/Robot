@@ -8,6 +8,7 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-42, 30, 0); sun.light_energy = 1.7; sun.shadow_enabled = true; sun.directional_shadow_max_distance = 60; vp.add_child(sun); var rim := DirectionalLight3D.new(); rim.rotation_degrees = Vector3(-20, 205, 0); rim.light_energy = 1.1; rim.light_color = Color(.85, .92, 1); vp.add_child(rim)
 	sm.set_shader_parameter("pano", load("res://assets/sky/city.webp"))
 	if a[1] == "parts": await parts()
+	elif a[1] == "look": await looks()
 	else: await aces(sm)
 	get_tree().quit()
 func snap(name_: String) -> void:
@@ -47,6 +48,23 @@ func parts() -> void:
 				dir = Vector3(-.8, .3, -1.2)
 				for j in n.jets: j.visible = true; j.scale = Vector3(1, 1.2, 1)
 		frame(n, dir); await snap("p_" + p.id)
+## 自訂用縮圖：x_<機體>_<部位>、x_<外掛>、x_tachi
+func looks() -> void:
+	vp.size = Vector2i(320, 320); vp.transparent_bg = true; env.background_mode = Environment.BG_COLOR; env.background_color = Color(0, 0, 0, 0); env.ambient_light_energy = .55; env.tonemap_exposure = .85; var P := {"head": ["head"], "core": ["torso", "launcher"], "arms": ["uarm_R", "uarm_L", "farm_R", "farm_L"], "legs": ["hips", "thigh_R", "thigh_L", "shin_R", "shin_L", "foot_R", "foot_L"]}
+	for k: String in Look.BODY:
+		if k in DB.KIT.values(): continue
+		for sl: String in Look.BODY[k][1]:
+			for c in root.get_children(): c.free()
+			var n := Rig.new().setup({"head": k, "core": k, "arms": k, "legs": k, "right": "", "left": "", "shoulder": ""}); root.add_child(n); n.update(.016)
+			for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): m.visible = P[sl].any(func(q: String) -> bool: return Gfx.meshes("mech", k).has(q) and Gfx.meshes("mech", k)[q].mesh == m.mesh)
+			frame(n, Vector3(.75, .35, 1.2)); await snap("x_%s_%s" % [k, sl])
+	for k: String in Look.ADD:
+		for c in root.get_children(): c.free()
+		var n := Rig.new().setup({"head": "titan", "core": "titan", "arms": "titan", "legs": "titan", "right": "", "left": "", "shoulder": ""}); root.add_child(n); var old := n.find_children("*", "MeshInstance3D", true, false); n.look = Look.blank(); Look._add(n, k); n.look = {}; n.update(.016)
+		for m: MeshInstance3D in old: m.visible = false
+		frame(n, Vector3(-.5, .25, -1.2) if Look.ADD[k][1] == "back" else Vector3(.75, .3, 1.2)); await snap("x_" + k)
+	for c in root.get_children(): c.free()
+	var mi := MeshInstance3D.new(); mi.mesh = Gfx.meshes("mech", "shogun").w_tachi.mesh; mi.material_override = Gfx.new_mat("mech", "shogun"); root.add_child(mi); mi.rotation.z = -.9; frame(mi, Vector3(.9, .1, .5)); await snap("x_tachi")
 func aces(sm: ShaderMaterial) -> void:
 	vp.size = Vector2i(480, 360); env.background_mode = Environment.BG_SKY; env.ambient_light_energy = .5; env.tonemap_exposure = .75; sm.set_shader_parameter("energy", .7)
 	var ids := []

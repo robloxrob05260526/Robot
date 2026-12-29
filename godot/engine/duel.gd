@@ -14,7 +14,7 @@ static func card() -> Dictionary:
 	var f := Sv.frame_of(); var ld := {f: s.sk.load[f]}; var own := {}
 	for id: Variant in s.sk.load[f]:
 		if id: own[id] = s.sk.own.get(id, 1)
-	return {"name": nick(), "power": Sv.frame().power, "sv": {"v": 1, "items": items, "eq": eq, "talents": s.talents, "lv": s.lv, "paint": s.paint, "custom": s.get("custom", false), "sk": {"own": own, "load": ld}}, "spec": Sv.spec()}
+	return {"name": nick(), "power": Sv.frame().power, "sv": {"v": 1, "items": items, "eq": eq, "talents": s.talents, "lv": s.lv, "paint": s.paint, "custom": s.get("custom", false), "look": s.look, "sk": {"own": own, "load": ld}}}
 static func nick() -> String: return clean(str(Sv.s.set.get("nick", "")))
 static func clean(t: String) -> String:
 	var f: Font = load("res://assets/font/tc500.ttf"); var o := ""
@@ -22,7 +22,7 @@ static func clean(t: String) -> String:
 		if c.unicode_at(0) >= 32 and (f.has_char(c.unicode_at(0)) or not OS.has_feature("web")): o += c
 	return o if o else "駕駛員"
 ## 由對方的資料重新計算數值，不採用對方宣稱的數字；fair 時兩邊的強化、天賦與等級都拉成一樣
-static func build(sv_: Variant, spec_: Variant, fair: bool) -> Dictionary:
+static func build(sv_: Variant, fair: bool) -> Dictionary:
 	var sv := Sv.sanitize(sv_)
 	if sv.is_empty(): sv = Sv.blank()
 	for i: Dictionary in sv.items:
@@ -30,17 +30,19 @@ static func build(sv_: Variant, spec_: Variant, fair: bool) -> Dictionary:
 		if fair: i.lv = 5; i.rar = 2; i.aff = []
 	for t: Dictionary in DB.talents: sv.talents[t.id] = 0 if fair else clampi(int(sv.talents.get(t.id, 0)), 0, int(t.max))
 	if fair: sv.lv = 20
-	var fr: String = DB.parts[Sv.worn("core", sv).id].series; var sp := Sv.spec(sv); var look: Variant = spec_.get("look") if spec_ is Dictionary else null
-	if look is Dictionary and ResourceLoader.exists("res://engine/look.gd"): sp.look = load("res://engine/look.gd").clean(look)
-	return {"frame": Sv.frame(sv), "spec": sp, "skills": sv.sk.load[fr].map(func(id: Variant) -> Variant: return {"id": id, "lv": 3 if fair else sv.sk.own.get(id, 1)} if id else null)}
+	var fr: String = DB.parts[Sv.worn("core", sv).id].series; var sp := Sv.spec(sv); var g := Sv.frame(sv)
+	if sv.look.beam >= 0:
+		for k in ["right", "left", "shoulder"]:
+			if g[k].has("color"): g[k].color = sv.look.beam
+	return {"frame": g, "spec": sp, "skills": sv.sk.load[fr].map(func(id: Variant) -> Variant: return {"id": id, "lv": 3 if fair else sv.sk.own.get(id, 1)} if id else null)}
 ## rule：{theme, seed, fair, need}
 static func make(rule: Dictionary) -> Dictionary:
 	var th: String = str(rule.get("theme", "city")); var c := {"obj": "pvp", "theme": th if th in PLACE else "city", "seed": clampi(int(rule.get("seed", 1)), 0, 9999), "diff": 0, "power": 1.0, "waves": [], "ally": false, "tutorial": false, "time": 0.0, "intro": [], "mid": [], "outro": [], "need": clampi(int(rule.get("need", 2)), 1, 3), "fair": rule.get("fair", true) == true, "title": "線上對戰", "brief": "先取得足夠局數的一方獲勝。"}
-	var mine := card(); c.merge(build(mine.sv, mine.spec, c.fair)); c.goal = "擊敗 " + clean(str(Net.cur.peer.get("name", ""))) if Net.cur else "擊敗對手"; return c
+	var mine := card(); c.merge(build(mine.sv, c.fair)); c.goal = "擊敗 " + clean(str(Net.cur.peer.get("name", ""))) if Net.cur else "擊敗對手"; return c
 
 
 func setup(c: Dictionary) -> Battle:
-	net = Net.cur; seat = 0 if net.host else 1; need = c.need; super.setup(c); cfg2 = c.duplicate(); cfg2.merge(build(net.peer.get("sv"), net.peer.get("spec"), c.fair), true); sk2 = SkillRunner.new(); sk2.B = self; add_child(sk2); net.closed.connect(_lost); Au.music(arena.look.music); player.queue_free(); units.clear(); _spawn(); state = "wait"; net.drain.call_deferred(_got); return self
+	net = Net.cur; seat = 0 if net.host else 1; need = c.need; super.setup(c); cfg2 = c.duplicate(); cfg2.merge(build(net.peer.get("sv"), c.fair), true); sk2 = SkillRunner.new(); sk2.B = self; add_child(sk2); net.closed.connect(_lost); Au.music(arena.look.music); player.queue_free(); units.clear(); _spawn(); state = "wait"; net.drain.call_deferred(_got); return self
 func _exit_tree() -> void:
 	super()
 	if is_instance_valid(net): net.state = []; net.sink = Callable()

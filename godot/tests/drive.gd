@@ -21,11 +21,12 @@ func _ready() -> void:
 	B.lock = null; B.opt.autoLock = false; B.cy = wrapf(B.cy + 1.5, -PI, PI); a = []; for i in 5: await wait(.08); a.append(snappedf(absf(wrapf(B.cy - p.yaw, -PI, PI)), .01))
 	ok("上身轉向有重量", a[0] > .4 and a[4] < .25, a); var h: float = absf(wrapf(p.rig._hw - p.yaw, -PI, PI)); await wait(1.0); ok("下盤隨後踏步跟上", h > .3 and absf(wrapf(p.rig._hw - p.yaw, -PI, PI)) < .52, [snappedf(h, .01), snappedf(absf(wrapf(p.rig._hw - p.yaw, -PI, PI)), .01)])
 	key(KEY_V, true); key(KEY_V, false); await wait(.5); ok("切換駕駛艙", B.fpv > .9 and B.cockpit.visible, B.fpv); key(KEY_V, true); key(KEY_V, false); await wait(.5); ok("切回機外", B.fpv < .1, B.fpv)
-	Sv.s.set.keys = {"jump": KEY_X}; Pad.rebind(); key(KEY_X, true); await wait(.4); ok("改鍵後升空", p.position.y > 3, snappedf(p.position.y, .1)); key(KEY_X, false); await wait(2.0); ok("落地", p.grounded, p.position.y)
-	key(KEY_C, true); key(KEY_C, false); key(KEY_D, true); await wait(1.0); ok("步行模式", sp() < p.st.speed * 1.15 and sp() > 5, [snappedf(sp(), .1), p.st.speed]); key(KEY_D, false)
+	Sv.s.set.keys = {"jump": KEY_X}; Pad.rebind(); key(KEY_X, true); await wait(.4); ok("改鍵後升空", p.position.y > 3, snappedf(p.position.y, .1)); key(KEY_X, false); var tr := []; for i in 10: await wait(.2); tr.append([snappedf(p.position.y, .1), snappedf(p.vel.y, .1), snappedf(sp(), .1)])
+	ok("落地", p.grounded, tr)
+	p.position = Vector3(0, B.arena.floor_at(0, -20, 90), -20); p.vel = Vector3.ZERO; await wait(.3); key(KEY_C, true); key(KEY_C, false); key(KEY_D, true); await wait(1.0); ok("步行模式", sp() < p.st.speed * 1.15 and sp() > 5, [snappedf(sp(), .1), p.st.speed]); key(KEY_D, false)
 	M.pad.free_mouse = true; btn(1, true); await wait(.3); ok("左鍵射擊", p.right.ammo < p.right.w.mag, [p.right.ammo, p.right.rel, p.stag_t, M.pad.held, p.melee, B.units.size(), p.broken]); btn(1, false); key(KEY_R, true); key(KEY_R, false); await wait(.1); ok("R 裝填", p.right.rel > 0, p.right.rel)
 	B._born("heavy"); await wait(.5)
 	for e: Unit in B.units: if e.team == 1 and e is Mech and not e.gone:
 		var n0: int = e.broken.size(); e.max_hp = 5000; e.hp = 5000; for i in 12: B.damage(e, 330, 10, "kin", p, e.center() + Vector3([-3, 3, 0][i % 3], 2, 0), false, true)
-		ok("部位破壞", e.broken.size() > n0, e.broken); break
+		ok("部位破壞", e.broken.size() > n0, [e.broken, e.breakable, e.hp, e.name, e.inv, e.guard_on]); break
 	key(KEY_ESCAPE, true); await wait(.1); ok("Esc 暫停", B.paused, B.paused); print("失敗 %d 項" % bad); get_tree().quit()

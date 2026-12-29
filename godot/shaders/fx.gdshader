@@ -13,18 +13,21 @@ varying flat vec4 mode; // 幀混合、加法、不透明度、類別
 varying vec4 uvs;
 varying vec2 gnd; // 離地高度與淡出距離：貼地的一側柔和消失，不會切出一條直線
 vec2 cell(float f, float c, float r, vec2 uv) { return (vec2(mod(f, c), floor(f / c + 0.001)) + 0.015 + uv * 0.97) / vec2(c, r); }
+uniform sampler2D hmap : filter_linear, repeat_disable;
+uniform float relief = 0.0;
+float gh(vec2 p) { return relief > 0.5 ? textureLod(hmap, (p / 320.0 + 0.5) * (128.0 / 129.0) + 0.5 / 129.0, 0.0).r : 0.0; }
 void vertex() {
 	vec3 vel = MODEL_MATRIX[0].xyz; vec3 k = MODEL_MATRIX[1].xyz; vec3 s = MODEL_MATRIX[2].xyz; vec3 p = MODEL_MATRIX[3].xyz;
 	float t = now - k.x; float q = t / k.y; float kind = floor(INSTANCE_CUSTOM.x + 0.5); float add = INSTANCE_CUSTOM.y; float st = INSTANCE_CUSTOM.z; float rot = INSTANCE_CUSTOM.w;
 	if (q < 0.0 || q >= 1.0 || k.y <= 0.0) { POSITION = vec4(2.0, 2.0, 2.0, 1.0); }
 	else {
 		float dr = max(k.z, 0.001); float e = exp(-dr * t); vec3 w = p + vel * (1.0 - e) / dr; w.y -= 0.5 * s.z * t * t; vec3 cv = vel * e; cv.y -= s.z * t;
-		float sz = mix(s.x, s.y, 1.0 - (1.0 - q) * (1.0 - q)); if (st == 0.0 && kind < 24.0) w.y = max(w.y, sz * (kind < 3.0 ? 0.3 : 0.22)); vec4 c = VIEW_MATRIX * vec4(w, 1.0); vec2 u = VERTEX.xy; vec2 o; vec2 uv = vec2(u.x, -u.y) + 0.5;
+		float sz = mix(s.x, s.y, 1.0 - (1.0 - q) * (1.0 - q)); if (st == 0.0 && kind < 24.0) w.y = max(w.y, gh(w.xz) + sz * (kind < 3.0 ? 0.3 : 0.22)); vec4 c = VIEW_MATRIX * vec4(w, 1.0); vec2 u = VERTEX.xy; vec2 o; vec2 uv = vec2(u.x, -u.y) + 0.5;
 		if (st > 0.0) { vec3 vv = (VIEW_MATRIX * vec4(cv, 0.0)).xyz; vec2 ax = normalize(vv.xy + vec2(1e-4, 0.0)); float ln = sz * 0.5 + min(length(vv.xy) * st * 0.05, sz * 14.0); o = ax * u.x * 2.0 * ln + vec2(-ax.y, ax.x) * u.y * sz; }
 		else if (st < 0.0) { // 圖片朝上的一端順著速度方向，底部固定在原點（槍口焰、火舌）
 			vec3 vv = (VIEW_MATRIX * vec4(vel, 0.0)).xyz; float sh = length(vv.xy) / max(length(vv), 1e-4); vec2 ax = normalize(vv.xy + vec2(0.0, 1e-4)); float ln = sz * -st * mix(0.4, 1.0, sh); o = ax * (u.y + 0.46) * ln + vec2(ax.y, -ax.x) * u.x * sz * (fract(rot * 7.0) > 0.5 ? 1.0 : -1.0);
 		} else { float r = kind < 3.0 ? sin(rot) * 0.5 : kind < 24.0 ? sin(rot) * 0.6 + t * 0.12 * cos(rot * 3.0) : rot + t * 0.35 * cos(rot); float fl = fract(rot * 5.0) > 0.5 ? 1.0 : -1.0; o = vec2(u.x * cos(r) - u.y * sin(r), u.x * sin(r) + u.y * cos(r)) * sz; uv.x = (uv.x - 0.5) * fl + 0.5; }
-		c.xy += o; gnd = vec2((INV_VIEW_MATRIX * c).y, st == 0.0 && add < 0.5 ? sz * 0.16 : 0.01); c.z += min(sz * 0.25, 4.0); POSITION = PROJECTION_MATRIX * c;
+		c.xy += o; vec3 cw = (INV_VIEW_MATRIX * c).xyz; gnd = vec2(cw.y - gh(cw.xz), st == 0.0 && add < 0.5 ? sz * 0.16 : 0.01); c.z += min(sz * 0.25, 4.0); POSITION = PROJECTION_MATRIX * c;
 		float fr = 0.0; float a = 1.0; vec2 a0; vec2 a1;
 		if (kind < 3.0) {
 			float f = 2.6 + 21.4 * pow(q, 0.8); fr = fract(f); float f1 = min(floor(f) + 1.0, 24.0); a0 = cell(floor(f), 5.0, 5.0, uv); a1 = cell(f1, 5.0, 5.0, uv); a = smoothstep(1.0, 0.5, q) * smoothstep(-0.02, 0.05, q);

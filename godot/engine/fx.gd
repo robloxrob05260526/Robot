@@ -23,7 +23,7 @@ func _init(q := 1) -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = quad; mm.instance_count = N; _mmi(mm, pm)
 	chm.shader = preload("res://shaders/chunk.gdshader"); cm.transform_format = MultiMesh.TRANSFORM_3D; cm.use_colors = true; cm.use_custom_data = true; cm.mesh = BoxMesh.new(); cm.instance_count = CH; _mmi(cm, chm)
 	for x in 4: var l := OmniLight3D.new(); l.omni_attenuation = 1.4; l.visible = false; add_child(l); _lights.append({"l": l, "t": 0.0, "life": 1.0, "e": 0.0})
-	for x in ["beam", "wave", "slash", "tele", "scorch"]: sh[x] = load("res://shaders/%s.gdshader" % x)
+	for x in ["beam", "wave", "slash", "tele", "scorch", "cone"]: sh[x] = load("res://shaders/%s.gdshader" % x)
 	for k in ["bullet", "beam", "orb", "missile"]:  # 每類彈體一個 MultiMesh，由戰鬥每幀寫入
 		var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_colors = true; var mat: Material
 		if k == "missile": var c := CylinderMesh.new(); c.top_radius = .16; c.bottom_radius = .2; c.height = 1.9; c.radial_segments = 8; c.rings = 1; m.mesh = c; var sm := StandardMaterial3D.new(); sm.vertex_color_use_as_albedo = true; sm.metallic = .4; sm.roughness = .5; mat = sm
@@ -43,7 +43,8 @@ func p(pos: Vector3, vel: Vector3, s0: float, s1: float, life: float, col: Color
 	mm.set_instance_transform(i, Transform3D(Basis(vel, Vector3(now + late, life, drag), Vector3(s0, s1, grav)), pos)); mm.set_instance_color(i, Color(col.r, col.g, col.b, a)); mm.set_instance_custom_data(i, Color(kind, 1.0 if add else 0.0, stretch, randf() * TAU)); i = (i + 1) % N
 
 
-func chunk(pos: Vector3, vel: Vector3, s: Vector3, life: float, col: Color, hot := 0.0, floor_ := 0.0) -> void:
+func chunk(pos: Vector3, vel: Vector3, s: Vector3, life: float, col: Color, hot := 0.0, floor_ := 1e9) -> void:
+	if floor_ > 1e8: floor_ = gnd(pos.x + vel.x * .7, pos.z + vel.z * .7)
 	cm.set_instance_transform(ci, Transform3D(Basis(vel, Vector3(now, life, floor_), s), pos)); cm.set_instance_color(ci, Color(col.r, col.g, col.b, hot)); cm.set_instance_custom_data(ci, Color(randf() - .5, randf() - .5, randf() - .5, randf_range(4, 14))); ci = (ci + 1) % CH
 
 
@@ -76,7 +77,7 @@ func dirt(at: Vector3, s := 1.0) -> void:
 
 ## 爆炸：閃光、高解析火球、延遲的次爆、拖煙破片、貼地塵浪、餘燼與殘煙
 func explode(at: Vector3, s := 1.0, col := Color(1, .6, .3)) -> void:
-	var big := s >= 1.15; var W := Color(.95, .93, .9); var low := at.y < 4.5 * s
+	var big := s >= 1.15; var W := Color(.95, .93, .9); var g0 := gnd(at.x, at.z); var low := at.y - g0 < 4.5 * s
 	p(at, Vector3.ZERO, 7 * s, 15 * s, .1, Color(1, .72, .4) * 3, BURST); p(at, Vector3.ZERO, 15 * s, 8 * s, .16, Color(1, .62, .3) * 1.8, GLOW)
 	if big: p(at, Vector3.ZERO, 24 * s, 34 * s, .13, Color(1, .82, .6) * 3, FLARE)
 	p(at + Vector3(0, s, 0), Vector3(0, 3.5, 0), 11.5 * s, 16.5 * s, 1.15 + s * .38, W, HD if big or randf() < .3 else EXA + randi() % 2, false, 0, 1)
@@ -87,7 +88,7 @@ func explode(at: Vector3, s := 1.0, col := Color(1, .6, .3)) -> void:
 	late = 0; sparks(at, int(12 * s), Color(1, .62, .26), 40 * sqrt(s)); embers(at, int(5 * s), s); light(at + Vector3(0, 1, 0), Color(1, .66, .34), 9 * s, 30 * s, .4)
 	if s > .75: streamers(at, int(1 + s * 2.2), s)
 	if low:
-		scorch(at.x, at.z, 7 * s); dirt(Vector3(at.x, 0, at.z), s * .9); var g := Vector3(at.x, .4, at.z)
+		scorch(at.x, at.z, 7 * s); dirt(Vector3(at.x, g0, at.z), s * .9); var g := Vector3(at.x, g0 + .4, at.z)
 		for q in n(5 * s + 1): var a := randf() * TAU; var d := Vector3(cos(a), .05, sin(a)); p(g + d * 2 * s, d * randf_range(20, 32) * sqrt(s), 3 * s, 8.5 * s, randf_range(.7, 1.4), dust_col * .95, SMOKE, false, 0, 2.7, 0, .55)
 ## 帶火星與煙尾的破片：軌跡先算好，煙團依時間延遲出現
 func streamers(at: Vector3, c: int, s: float) -> void:
@@ -111,25 +112,52 @@ func _burn_tick(dt: float) -> void:
 func wreck(at: Vector3, c: int, s := 1.0, col := Color(.2, .2, .2)) -> void:
 	for q in n(c): var v := dirr() * randf_range(10, 30) * sqrt(s); v.y = absf(v.y) + 8; chunk(at + rnd(s), v, Vector3(randf_range(.2, .9), randf_range(.1, .5), randf_range(.2, 1.1)) * s, randf_range(2.2, 4), col * randf_range(.6, 1.4), 1.0)
 func muzzle(at: Vector3, d: Vector3, col: Color, s := 1.0) -> void:
-	var c := tone(col); var en := c.b > c.r
-	p(at, d, 2.1 * s, 3.0 * s, .075, c * 5, MUZ, true, -1.9); p(at + d * s * .4, d * 3, 3.6 * s, 2.0 * s, .06, c * 3, GLOW); light(at, c, 3.2 * s, 16 * s, .07)
-	if s > 1.4: p(at + d * s, Vector3.ZERO, 5 * s, 7.5 * s, .07, c * 3.4, BURST); p(at + d, d * 14, 2.2 * s, 4.5 * s, .5, Color(.95, .93, .9), EXB, false, 0, 3, 0, .9)
-	if en: p(at + d * s * .5, Vector3.ZERO, 2.4 * s, 3.8 * s, .1, c * 3, ARC)
-	else: sparks(at, int(1 + s * 2), c, 26 * sqrt(s), d * 2.4)
-	if s > .8 or randf() < .45: p(at + d, d * 11 * s, .9 * s, 3.6 * s, .7, Color(.62, .6, .57), WISP, false, 0, 3.2, -1, .5)
-func hit(at: Vector3, col: Color, s := 1.0) -> void:
-	var c := tone(col); var en := c.b > c.r; p(at, Vector3.ZERO, 2.4 * s, 4.4 * s, .09, c * 4, BURST); p(at, Vector3.ZERO, 3.0 * s, 1.0 * s, .1, c * 2.6, GLOW); sparks(at, int(4 + s * 4), c, 24 * sqrt(s))
-	if en: p(at, Vector3.ZERO, 2.6 * s, 4.2 * s, .14, c * 3, ARC)
-	p(at, dirr() * 3 + Vector3(0, 1.5, 0), .9 * s, 3.2 * s, .6, Color(.32, .3, .29), WISP, false, 0, 1.5, -1, .55)
-	if randf() < .35 * s: chunk(at, dirr() * 14 + Vector3(0, 9, 0), Vector3(.24, .1, .3) * s, 1.4, Color(.25, .25, .25), .9)
+	var c := tone(col); var en := c.b > c.r; var sd := d.cross(Vector3.UP).normalized()
+	p(at, d, 2.3 * s, 3.6 * s, .08, c * 5.5, MUZ, true, -2.1); p(at + d * s * .4, d * 3, 4.4 * s, 2.0 * s, .07, c * 3, GLOW); p(at + d * s * .3, Vector3.ZERO, 2.4 * s, 3.4 * s, .06, c * 4, STAR); light(at, c, 4.2 * s, 19 * s, .08)
+	if not en:  # 制退器兩側噴火
+		for q: float in [-1.0, 1.0]: p(at - d * s * .2, (sd * q + d * .35 + Vector3(0, .15, 0)).normalized(), 1.2 * s, 1.9 * s, .07, c * 4.5, MUZ, true, -1.7)
+	if s > 1.4: p(at + d * s, Vector3.ZERO, 5.5 * s, 9 * s, .08, c * 3.6, BURST); p(at + d, d * 16, 2.4 * s, 5.5 * s, .55, Color(.95, .93, .9), EXB, false, 0, 3, 0, .9); cone(at + d * 2 * s, d, 3.4 * s, .26); _backwash(at, d, s)
+	if en: p(at + d * s * .5, Vector3.ZERO, 2.6 * s, 4.4 * s, .11, c * 3.2, ARC)
+	else: sparks(at, int(2 + s * 3), c, 30 * sqrt(s), d * 2.4)
+	if s > .8 or randf() < .45: p(at + d, d * 13 * s + Vector3(0, 1, 0), .9 * s, 4.2 * s, .8, Color(.62, .6, .57), WISP, false, 0, 3.2, -1, .55)
+## 重砲開火時把腳邊的塵土整圈吹開
+func _backwash(at: Vector3, d: Vector3, s: float) -> void:
+	var g := gnd(at.x, at.z)
+	if at.y - g > 14: return
+	for q in n(7 * s): var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a)); p(Vector3(at.x, g + .5, at.z) + o * 2 + d * 2, o * randf_range(12, 22) + d * 8, 2.2, randf_range(5, 8), randf_range(.6, 1.1), dust_col, WISP if q % 2 else SMOKE, false, 0, 3, 0, .5)
+## 命中：d 為彈體來向，火花往回噴、裝甲碎片往旁邊飛
+func hit(at: Vector3, col: Color, s := 1.0, d := Vector3.ZERO) -> void:
+	var c := tone(col); var en := c.b > c.r; var b := -d * 1.5 + Vector3(0, .5, 0); p(at, Vector3.ZERO, 2.8 * s, 5.2 * s, .09, c * 4.5, BURST); p(at, Vector3.ZERO, 3.6 * s, 1.0 * s, .11, c * 2.8, GLOW); sparks(at, int(5 + s * 6), c, 30 * sqrt(s), b)
+	if en: p(at, Vector3.ZERO, 3.0 * s, 5.0 * s, .15, c * 3.2, ARC)
+	p(at, dirr() * 3 + Vector3(0, 1.5, 0), .9 * s, 3.4 * s, .6, Color(.32, .3, .29), WISP, false, 0, 1.5, -1, .55)
+	if s > 1.4: p(at, Vector3.ZERO, 7 * s, 2 * s, .1, c * 4, STAR); chips(at, int(2 + s * 2), b, s)
+	elif randf() < .5 * s: chips(at, 1, b, s)
+## 剝落的裝甲片：帶著餘熱翻滾落地
+func chips(at: Vector3, c: int, d: Vector3, s := 1.0, col := Color(.27, .265, .26)) -> void:
+	for q in n(c): var v := (dirr() + d).normalized() * randf_range(8, 22) * sqrt(s); v.y = absf(v.y) * .8 + 6; var z := randf_range(.6, 1.5) * s; chunk(at + rnd(.5), v, Vector3(.42 * z, .07 * z, .3 * z), randf_range(1.3, 2.6), col * randf_range(.6, 1.5), 1.1)
+## 刀斬命中：貫穿目標的亮痕、沿刀路噴出的火花瀑布與熔渣
+func cut(at: Vector3, d: Vector3, col: Color, s := 1.0) -> void:
+	var c := tone(col); p(at, d * 60, .55 * s, .1, .16, Color.WHITE * 6, SPARK, true, 2.6 * s); p(at, d * 60, 1.5 * s, .2, .2, c * 4, SPARK, true, 2.0 * s); p(at, Vector3.ZERO, 9 * s, 3 * s, .13, c * 4.5, STAR); p(at, Vector3.ZERO, 4 * s, 10 * s, .12, c * 3.4, BURST); light(at, c, 9 * s, 30, .2)
+	sparks(at, int(22 * s), Color(1, .72, .36), 46, d * 1.7 + Vector3(0, .3, 0)); sparks(at, int(9 * s), Color(1, .85, .6), 26); chips(at, int(5 * s), d * 1.4, 1.3 * s); embers(at, int(5 * s), s); cone(at, d, 7 * s, .28)
+	for q in n(4 * s): p(at + rnd(1), d * randf_range(8, 22) + Vector3(0, 3, 0), 2, 6 * s, randf_range(.4, .8), Color(.34, .32, .3), WISP, false, 0, 2.4, -1, .6)
 
 
 func _grab(k: String, mesh: Callable) -> Dictionary:
 	var l: Array = _pool.get_or_add(k, [])
 	if l.size(): var o: Dictionary = l.pop_back(); o.m.visible = true; return o
-	var m := MeshInstance3D.new(); m.mesh = mesh.call(); var mt := ShaderMaterial.new(); mt.shader = sh[k]; mt.set_shader_parameter("arc", load("res://assets/tex/fx_arc.webp")); mt.set_shader_parameter("sp", load("res://assets/tex/fx_sp.webp")); m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); return {"m": m, "mt": mt, "k": k}
+	var m := MeshInstance3D.new(); m.mesh = mesh.call(); var mt := ShaderMaterial.new(); mt.shader = sh[k]; mt.set_shader_parameter("arc", load("res://assets/tex/fx_arc.webp")); mt.set_shader_parameter("sp", load("res://assets/tex/fx_sp.webp")); m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.extra_cull_margin = 30; add_child(m); _rel(mt); return {"m": m, "mt": mt, "k": k}
 func _on(o: Dictionary, life: float) -> void: o.t = 0.0; o.life = life; _live.append(o)
-static func _plane() -> Mesh: var q := PlaneMesh.new(); q.size = Vector2(2, 2); return q
+static var _pl: PlaneMesh
+static func _plane() -> Mesh:
+	if not _pl: _pl = PlaneMesh.new(); _pl.size = Vector2(2, 2); _pl.subdivide_width = 13; _pl.subdivide_depth = 13
+	return _pl
+var _hm: Texture2D
+## 接上戰場高度圖：貼地特效會順著地形起伏
+func relief(ar: Arena) -> void:
+	ground = ar.hy
+	if ar.theme != "orbit": _hm = ar.htex; _rel(pm)
+func _rel(mt: ShaderMaterial) -> void:
+	if _hm: mt.set_shader_parameter("hmap", _hm); mt.set_shader_parameter("relief", 1.0)
 
 
 func beam(a: Vector3, b: Vector3, col: Color, w := .5, life := .15) -> void: _ribbon(a, b, tone(col), w * 2.4, life, -1.0)
@@ -141,11 +169,67 @@ func _ribbon(a: Vector3, b: Vector3, col: Color, w: float, life: float, row: flo
 	m.set_shader_parameter("col", col); m.set_shader_parameter("len", L); m.set_shader_parameter("wid", w); m.set_shader_parameter("row", row); m.set_shader_parameter("seed", randf() * 9); m.set_shader_parameter("k", 1.0); _on(o, life)
 func sight(a: Vector3, b: Vector3, k: float) -> void: _ribbon(a, b, Color(1, .15, .08), .14 + k * .18, .034, -1.0)
 func wave(at: Vector3, r: float, life: float, col := Color(-1, 0, 0), a := .9) -> void:
-	var o := _grab("wave", _plane); o.m.position = at + Vector3(0, .25, 0); o.r = r; o.mt.set_shader_parameter("col", dust_col * 1.1 if col.r < 0 else col); o.mt.set_shader_parameter("a", a); o.m.scale = Vector3.ONE * .1; _on(o, life)
+	var o := _grab("wave", _plane); o.m.position = Vector3(at.x, maxf(0, at.y - gnd(at.x, at.z)) + .25, at.z); o.r = r; o.mt.set_shader_parameter("col", dust_col * 1.1 if col.r < 0 else col); o.mt.set_shader_parameter("a", a); o.m.scale = Vector3.ONE * .1; _on(o, life)
 func slash(at: Vector3, yaw: float, roll: float, r: float, col: Color, life := .24) -> void:
 	var o := _grab("slash", _plane); o.m.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll) * Basis.from_scale(Vector3.ONE * r), at); o.mt.set_shader_parameter("col", tone(col)); _on(o, life)
 func telegraph(x: float, z: float, r: float, life: float, y := .12) -> void: var o := _grab("tele", _plane); o.m.position = Vector3(x, y, z); o.m.scale = Vector3.ONE * r; _on(o, life)
-func scorch(x: float, z: float, r: float) -> void: var o := _grab("scorch", _plane); o.m.position = Vector3(x, randf_range(.05, .1), z); o.m.scale = Vector3.ONE * r; _on(o, 22)
+func scorch(x: float, z: float, r: float) -> void: var o := _grab("scorch", _plane); o.m.position = Vector3(x, randf_range(.05, .12), z); o.m.scale = Vector3.ONE * r; _on(o, 22)
+
+
+# ── 軌跡、音爆、殘影、實體殘骸 ──
+var _trails := []
+## 借一條軌跡；閒置超過一秒的會被回收再利用
+func trail(mode: int, col: Color, w: float, gap := .02) -> Trail:
+	for t: Trail in _trails:
+		if not t.used and t.a.is_empty(): t.used = true; return t.set_look(mode, col, w, gap)
+	if _trails.size() >= 44: return null
+	var t := Trail.new(self); t.used = true; _trails.append(t); return t.set_look(mode, col, w, gap)
+static func _cone_mesh() -> Mesh:
+	var v := PackedVector3Array(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var nn := PackedVector3Array()
+	for i in 29:
+		for y in 4:
+			u.append(Vector2(i / 28.0, y / 3.0)); v.append(Vector3(sin(i / 28.0 * TAU), y / 3.0 * .55, cos(i / 28.0 * TAU))); nn.append(Vector3.UP)
+			if i and y: var q := i * 4 + y; ix.append_array([q - 5, q - 4, q - 1, q - 4, q, q - 1])
+	var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = v; ar[Mesh.ARRAY_NORMAL] = nn; ar[Mesh.ARRAY_TEX_UV] = u; ar[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar); return m
+## 音爆雲：d 為前進方向，氣錐往後張開
+func cone(at: Vector3, d: Vector3, r: float, life := .35) -> void: var o := _grab("cone", _cone_mesh); o.m.global_transform = Transform3D(Basis(Rig.arc(Vector3.UP, -d)), at); o.r = r; o.m.scale = Vector3.ONE * .1; _on(o, life)
+var _gm := []; var _gl := []
+## 機體殘影：複製當下姿勢的輪廓。只給玩家用，流暢畫質不畫
+func ghost(rig: Node3D, col := Color(1, .55, .25), life := .3) -> void:
+	if dens < .6: return
+	var mt: ShaderMaterial
+	if _gm.size(): mt = _gm.pop_back()
+	else: mt = ShaderMaterial.new(); mt.shader = preload("res://shaders/ghost.gdshader")
+	mt.set_shader_parameter("col", col); mt.set_shader_parameter("k", 0.0); var l := []
+	for m: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
+		if not m.is_visible_in_tree() or m.mesh is QuadMesh or m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+		var g: MeshInstance3D = _pool.get_or_add("ghost", []).pop_back() if _pool.get_or_add("ghost", []).size() else null
+		if not g: g = MeshInstance3D.new(); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g)
+		g.mesh = m.mesh; g.material_override = mt; g.global_transform = m.global_transform; g.visible = true; l.append(g)
+	_gl.append({"mt": mt, "l": l, "t": 0.0, "life": life})
+## 被打斷的部件：真的模型飛出去、翻滾、落地彈跳、冒煙，過幾秒才消失
+var _deb := []
+func debris(mesh: Mesh, mat: Material, xf: Transform3D, vel: Vector3, life := 7.0, smoke_ := true) -> void:
+	if _deb.size() >= int(26 * dens): _deb[0].m.queue_free(); _deb.pop_front()
+	var c := mesh.get_aabb().get_center(); var h := Node3D.new(); add_child(h); h.global_transform = xf.translated_local(c); var m := MeshInstance3D.new(); m.mesh = mesh; m.material_override = mat; m.position = -c; h.add_child(m); var sz := mesh.get_aabb().size
+	_deb.append({"m": h, "v": vel, "w": dirr() * randf_range(3, 9), "t": 0.0, "life": life, "r": minf(sz.x, minf(sz.y, sz.z)) * .5 * xf.basis.get_scale().x, "s": smoke_, "f": 0.0, "b": 0})
+func _deb_tick(dt: float) -> void:
+	for i in range(_deb.size() - 1, -1, -1):
+		var d: Dictionary = _deb[i]; var m: Node3D = d.m; d.t += dt; d.f -= dt
+		if d.t >= d.life: m.queue_free(); _deb.remove_at(i); continue
+		if d.b < 3:
+			d.v.y -= 38 * dt; m.position += d.v * dt
+			if d.w.length() > .01: m.rotate((d.w as Vector3).normalized(), d.w.length() * dt)
+			var g: float = gnd(m.position.x, m.position.z) + d.r
+			if m.position.y < g:
+				m.position.y = g; d.b += 1; var im: float = absf(d.v.y)
+				if im > 9: dust(m.position, 3, .8, 6); sparks(m.position, 4, Color(1, .7, .35), 16, Vector3.UP); Au.play("clang", m.position, .4, .7)
+				d.v = Vector3(d.v.x * .55, im * .32, d.v.z * .55); d.w *= .5
+		if d.life - d.t < 1: m.position.y -= dt * 1.6
+		if d.s and d.f <= 0 and d.t < 4: d.f = .07 / dens if d.b < 1 else .3 / dens; smoke(m.position, Vector3(0, 2, 0), .7, 2.6, 1.0, Color(.16, .15, .145), .4); if d.b < 1: p(m.position, d.v * .2, 1.5, .5, .2, Color(1, .52, .2) * 3, GLOW)
+var ground := Callable()
+## 地面高度；沒有戰場時為 0
+func gnd(x: float, z: float) -> float: return ground.call(x, z) if ground.is_valid() else 0.0
 
 
 ## 每種特效各畫一次：著色器編譯與貼圖上傳都在載入畫面後面完成；燈也要亮著，受光材質才會連打光版本一起編好
@@ -155,7 +239,9 @@ func warm(cam: Camera3D) -> void:
 	chunk(o, Vector3.ZERO, Vector3.ONE, 1, Color.GRAY, 1.0, -99)
 	for i in 14: beam(o, o + x * 4, Color.WHITE); scorch(o.x, o.z, 2)
 	for i in 6: telegraph(o.x, o.z, 2, .2); slash(o, 0, 0, 2, Color.WHITE)
-	for i in 3: wave(o, 3, .2)
+	for i in 3: wave(o, 3, .2); cone(o, x, 2)
+	var tl := [trail(0, Color.WHITE, .2), trail(1, Color.WHITE, .2), trail(2, Color.WHITE, .2)]
+	for t: Trail in tl: t.add(o, o + x); t.add(o + x * 3, o + x * 3 + Vector3.UP); t.tick(.02); t.used = false
 	for l: Dictionary in _lights: light(o + Vector3(0, 3, 0), Color.WHITE, .5, 40, 1)
 	for k: String in trace: trace[k].visible_instance_count = 1; trace[k].set_instance_transform(0, Transform3D(Basis(), o)); trace[k].set_instance_color(0, Color.WHITE)
 	pm.set_shader_parameter("now", now + .3); chm.set_shader_parameter("now", now + .3)
@@ -172,8 +258,16 @@ func update(dt: float) -> void:
 		match o.k:
 			"beam": o.mt.set_shader_parameter("k", 1.0 - k); o.mt.set_shader_parameter("now", now)
 			"wave": var e := 1.0 - pow(1.0 - k, 2.0); o.m.scale = Vector3.ONE * maxf(.1, o.r * e); o.mt.set_shader_parameter("k", k)
+			"cone": o.m.scale = Vector3.ONE * maxf(.1, o.r * (1.0 - pow(1.0 - k, 2.4))); o.mt.set_shader_parameter("k", k)
 			"scorch": o.mt.set_shader_parameter("heat", exp(-o.t * 2.2)); o.mt.set_shader_parameter("fade", smoothstep(1.0, .75, k))
 			_: o.mt.set_shader_parameter("k", k)
+	for t: Trail in _trails: t.tick(dt)
+	_deb_tick(dt)
+	for q in range(_gl.size() - 1, -1, -1):
+		var g: Dictionary = _gl[q]; g.t += dt; g.mt.set_shader_parameter("k", minf(1, g.t / g.life))
+		if g.t >= g.life:
+			for m: MeshInstance3D in g.l: m.visible = false; _pool.ghost.append(m)
+			_gm.append(g.mt); _gl.remove_at(q)
 	for l: Dictionary in _lights:
 		if l.t > 0:
 			l.t -= dt; l.l.light_energy = l.e * maxf(0, l.t / l.life)

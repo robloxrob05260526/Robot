@@ -2,7 +2,7 @@ class_name Hud extends Control
 ## 戰鬥介面：全部畫在同一層，包含觸控按鍵、準星、敵機標記、傷害數字、雷達與字卡
 
 const SPEAKER := {"芮娜": Color("a9d3ea"), "莉雅": Color("a5dcb6"), "凱因": Color("ff8a6e"), "賽拉芙": Color("d9c2f2"), "奧丁指揮部": Color("f0bd6c")}
-const TUT := {1: ["{fwd}{lt}{back}{rt} 駕駛機體，滑鼠控制上身與準星", "左半邊按住拖曳移動，右半邊拖曳視角", "左搖桿移動，右搖桿視角"], 2: ["按 {dash} 瞬衝，可閃避攻擊", "點「瞬衝」閃避，配合左手搖桿決定方向", "按 LB 瞬衝閃避"], 3: ["按住 {right} 射擊，瞄準框會自動鎖定", "按住「射擊」不放，同一根手指拖曳就能瞄準", "按住 RT 射擊"], 4: ["按 {left} 近戰突進斬", "按「近戰」突進斬擊", "按 LT 近戰"], 5: ["按 {shoulder} 發射肩部武器，{view} 切換駕駛艙視角", "按「肩砲」發射肩部武器，右上角可切換駕駛艙視角", "按 RB 發射肩部武器，View 鍵切換駕駛艙視角"], 6: ["覺醒滿了按 {od}，覺醒中再按一次放必殺", "覺醒滿了按「覺醒」，再按一次放必殺", "覺醒滿了按 Y，再按一次放必殺"]}
+const TUT := {1: ["{fwd}{lt}{back}{rt} 駕駛機體，滑鼠控制上身與準星", "左半邊按住拖曳移動，右半邊拖曳視角", "左搖桿移動，右搖桿視角"], 2: ["按 {dash} 瞬衝閃避，按住不放可突進飛行，朝準星方向衝", "點「瞬衝」閃避，按住不放可突進飛行，拖曳轉向", "按 LB 瞬衝，按住不放可突進飛行"], 3: ["按住 {right} 射擊，瞄準框會自動鎖定", "按住「射擊」不放，同一根手指拖曳就能瞄準", "按住 RT 射擊"], 4: ["按 {left} 近戰突進斬", "按「近戰」突進斬擊", "按 LT 近戰"], 5: ["按 {shoulder} 發射肩部武器，{view} 切換駕駛艙視角", "按「肩砲」發射肩部武器，右上角可切換駕駛艙視角", "按 RB 發射肩部武器，View 鍵切換駕駛艙視角"], 6: ["覺醒滿了按 {od}，覺醒中再按一次放必殺", "覺醒滿了按「覺醒」，再按一次放必殺", "覺醒滿了按 Y，再按一次放必殺"]}
 var B: Battle; var pad: Pad; var W := 1280.0; var H := 720.0; var ins := Vector4.ZERO; var fr: Font = K.num; var fb: Font = K.bold; var pics := {}; var hp_l := 1.0; var bs_l := 1.0; var bs_u: Unit; var line := {}; var toast_ := ""; var toast_t := 0.0; var ban := {}; var cut := {}; var deny := {}; var fresh := {}; var was := {}; var t := 0.0; var edit := false; var sel := "right"; var fade := 0.0
 
 
@@ -64,7 +64,22 @@ func pie(c: Vector2, r: float, k: float, col: Color) -> void:
 func pr(v: Vector3) -> Dictionary: var c := B.cam; var back := c.is_position_behind(v); var p := c.unproject_position(v) if not back else Vector2(-999, -999); return {"p": p, "on": not back and Rect2(0, 0, W, H).has_point(p), "back": back}
 
 
+## 進場前把這一場會用到的字先畫一遍，戰鬥中跳字幕、警告時才不用臨時產生字形
+var _pre := []
+func warm(b: Battle) -> void:
+	var g := get_theme_default_font(); var cf: Dictionary = b.cfg; var add := func(s_: String, z: int, F: Font, ol := 0) -> void: _pre.append([s_, z, F, ol])
+	for l: Dictionary in cf.intro + cf.mid + cf.outro: add.call(l.t, 23, g); add.call(l.who, 21, fb)
+	for s_: String in ["任務開始目標接近敵方增援抵達第一二三階段敵機限制解除覺醒終結技天穹崩落任務完成失敗敵軍來襲波", cf.title, cf.goal]: add.call(s_, 52, fb, 6); add.call(s_, 23, fb)
+	for id: String in b._want: add.call(DB.enemies[id].name, 52, fb, 6); add.call(DB.enemies[id].name, 24, fb, 6)
+	add.call("極限閃避敵機失衡！傷害提升電能不足完美格擋回收維修組件，AP 回復覺醒就緒反應爐已摧毀剩餘座部位破壞擊碎", 25, fb, 7); add.call("堅守反應爐第波敵機擊敗殲滅所有存活摧毀0123456789/:", 23, fb, 6)
+	for z in [40, 27, 25, 34]: add.call("0123456789,.%m HIT", z, fr, 7 if z != 25 else 5)
+	for s_: Variant in b.skills:
+		if s_: add.call(s_.def.name, 44, fb, 7); add.call(s_.def.en, 24, fr, 5)
+	B = b; visible = true; queue_redraw(); await get_tree().process_frame; await get_tree().process_frame; _pre = []; B = null; visible = false
 func _draw() -> void:
+	if _pre.size():
+		for x: Array in _pre: tx(Vector2(20, 60), x[0], x[1], Color(1, 1, 1, .004), 0, x[2], x[3])
+		return
 	if edit: _pads(); return
 	if not B or not is_instance_valid(B): return
 	if B.white > .01: draw_rect(Rect2(0, 0, W, H), Color(1, .98, .94, minf(.8, B.white)))
@@ -88,7 +103,7 @@ func _nums() -> void:
 	for n: Dictionary in B.nums:
 		var s := pr(n.p)
 		if s.back: continue
-		var k: float = n.t / .85; var pop: float = 1.5 - n.t * 5.5 if n.t < .09 else 1.0; var c: Color = n.c; c.a = 1 - (k - .6) / .4 if k > .6 else 1.0; tx(s.p + Vector2(0, -k * 46 - (8 if n.big else 0)), "閃避" if n.n < 0 else K.fmt(n.n), (40 if n.big else 27) * pop, c, 1, fb if n.n < 0 else fr, 7)
+		var k: float = n.t / .85; var pop: float = 1.5 - n.t * 5.5 if n.t < .09 else 1.0; var c: Color = n.c; c.a = 1 - (k - .6) / .4 if k > .6 else 1.0; draw_set_transform(s.p + Vector2(0, -k * 46 - (8 if n.big else 0)), 0, Vector2.ONE * pop); tx(Vector2.ZERO, "閃避" if n.n < 0 else K.fmt(n.n), 40 if n.big else 27, c, 1, fb if n.n < 0 else fr, 7); draw_set_transform(Vector2.ZERO)
 func _marks() -> void:
 	var p := B.player; var t_ := B.lock; var hz := H / 720.0
 	for u: Unit in B.units:
@@ -153,7 +168,7 @@ func _pads() -> void:
 					elif a.rel > 0: cool = a.rel / w.reload; num = "%.1f" % a.rel
 					else: ring = a.chg / maxf(.01, w.get("charge", 1.0)) if a.chg > 0 else a.ammo / float(w.mag); num = "" if w.kind == "melee" else str(int(a.ammo))
 					if w.kind == "melee": lab = "近戰"
-				"dash": ring = p.energy / p.st.enCap; cool = p.dash_cd / .38 if p.dash_cd > 0 else 0.0; off = p.dry or p.energy < p.st.dashEn * p.mods.dashCost
+				"dash": ring = p.energy / p.st.enCap; cool = p.dash_cd / .32 if p.dash_cd > 0 else 0.0; off = p.dry or p.energy < p.st.dashEn * p.mods.dashCost
 				"jump": ring = p.energy / p.st.enCap; off = p.dry and not p.grounded
 				"od": var on := p.od_t > 0; ring = p.od_t / p.mods.odTime if on else p.od / 100.0; hot = on or p.od >= 100; num = "" if hot else "%d%%" % p.od; lab = "必殺" if on else "覺醒"; rc = K.AMB
 				"sk1", "sk2", "sk3":
@@ -209,12 +224,17 @@ func _keys(y: float) -> void:
 	var p := B.player; var x := 22 + ins.x; var sp := Vector2(p.vel.x, p.vel.z).length(); draw_rect(Rect2(x - 6, y - 96, 268, 96), Color(.05, .06, .066, .5)); tx(Vector2(x + 4, y - 58), "%d" % (sp * 3.6), 40); tx(Vector2(x + 78, y - 60), "km/h", 18, K.DIM); tx(Vector2(x + 128, y - 60), "高度 %d" % p.position.y, 18, K.DIM, 0, fb)
 	var c := Vector2(x + 228, y - 66); var rel: float = wrapf(p.rig._hw - B.cy, -PI, PI); draw_arc(c, 19, 0, TAU, 28, Color(1, 1, 1, .25), 2); draw_line(c, c + Vector2(-sin(rel), -cos(rel)) * 19, K.AMB, 4); draw_line(c, c + Vector2(0, -19), K.INK, 2)
 	var q := x + 4
-	for a: Array in [["dash", "瞬衝", 1.0 - clampf(p.dash_cd / .38, 0, 1) if not p.dry else .2], ["jump", "升空", 1.0], ["od", "覺醒", 1.0 if p.od >= 100 or p.od_t > 0 else .4], ["walk", "步行" if Sv.s.set.get("walk", false) else "推進", 1.0]]: tx(Vector2(q, y - 28), Pad.key_of(a[0]), 17, Color(K.AMB, a[2])); tx(Vector2(q, y - 9), a[1], 17, Color(K.INK, a[2]), 0, fb); q += 65
+	for a: Array in [["dash", "瞬衝", 1.0 - clampf(p.dash_cd / .32, 0, 1) if not p.dry else .2], ["jump", "升空", 1.0], ["od", "覺醒", 1.0 if p.od >= 100 or p.od_t > 0 else .4], ["walk", "步行" if Sv.s.set.get("walk", false) else "推進", 1.0]]: tx(Vector2(q, y - 28), Pad.key_of(a[0]), 17, Color(K.AMB, a[2])); tx(Vector2(q, y - 9), a[1], 17, Color(K.INK, a[2]), 0, fb); q += 65
 func _fit(x: Texture2D) -> Texture2D: return x
 
 
 ## 中文逐字換行，標點不放在行首
+var _wc := {}
 func _wrap(t_: String, w: float) -> PackedStringArray:
+	var key := "%d|%s" % [int(w), t_]
+	if not _wc.has(key): _wc = {key: _wrap_(t_, w)}
+	return _wc[key]
+func _wrap_(t_: String, w: float) -> PackedStringArray:
 	var o := PackedStringArray(); var c := ""; var F := get_theme_default_font()
 	for ch in t_:
 		if c and F.get_string_size(c + ch, 0, -1, 23).x > w and ch not in "，。？！、；：」）…": o.append(c); c = ""

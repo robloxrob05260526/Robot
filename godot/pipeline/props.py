@@ -58,6 +58,8 @@ P = dict(
     rock1=("ph_namaqualand_boulder_02", 0, "y", 10, (.5, .06, .5), 1024, 3000), rock2=("ph_namaqualand_boulder_03", 0, "y", 13, (.5, .06, .5), 1024, 3000), rock3=("ph_namaqualand_boulder_05", 0, "y", 11, (.5, .06, .5), 1024, 3000),
     cliff1=("ph_namaqualand_cliff_01", 0, "y", 26, (.5, .05, .5), 1024, 4000), cliff2=("ph_namaqualand_cliff_02", 0, "y", 24, (.5, .05, .5), 1024, 5000), butte=("ph_mountainside", 0, "y", 40, (.5, .04, .5), 1024, 6000),
     car=("ph_covered_car", 0, "z", 6.4, (.5, 0, .5), 512, 1500), jersey=("ph_concrete_road_barrier", 0, "y", 1.6, (.5, 0, .5), 512, 900), lamp=("ph_street_lamp_01", 0, "y", 11, (.5, 0, .5), 512, 1500),
+    tree=("ph_quiver_tree_02", 0, "y", 15, (.5, .01, .5), 1024, 5000), log1=("ph_dead_quiver_trunk", 0, "y", 5, (.5, .1, .5), 1024, 2500), log2=("ph_dead_tree_trunk_02", 0, "y", 4, (.5, .1, .5), 1024, 3500), shrub=("ph_shrub_03", 0, "y", 2.6, (.5, .02, .5), 512, 3000), sorrel=("ph_shrub_sorrel_01", 0, "y", 1.6, (.5, .02, .5), 512, 1600),
+    stones=("ph_namaqualand_stones_01", 0, "y", 1.6, (.5, .15, .5), 512, 1800), boulders=("ph_namaqualand_boulders_01", 0, "y", 7, (.5, .06, .5), 1024, 3500), face=("ph_rock_face_02", 0, "y", 26, (.5, .04, .5), 1024, 4500), moon1=("ph_moon_rock_01", 0, "y", 9, (.5, .08, .5), 1024, 2500), moon2=("ph_moon_rock_03", 0, "y", 7, (.5, .08, .5), 1024, 2500),
     ruins=("690edb", 0, "y", 62, (.5, 0, .5), 2048, 40000, dict(rule=lambda c, lo, hi, nm: "r%d" % np.clip(round((c[0] + 16.4) / 6.5), 0, 5))),
 )
 

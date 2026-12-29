@@ -6,7 +6,7 @@ func _ready() -> void:
 	Sv.s = Sv.blank(); Sv.s.set.sfx = 0.0; Sv.s.set.music = 0.0; Sv.s.set.numbers = false; seed(5); Sv.s.items = []; var u := 1
 	for k in Sv.SLOTS:
 		var l: Array = DB.parts_list.filter(func(p: Dictionary) -> bool: return p.slot == k and p.series == A[3]); var p: Dictionary = l[0] if l.size() else DB.parts_list.filter(func(q: Dictionary) -> bool: return q.slot == k)[0]; Sv.s.items.append({"uid": u, "id": p.id, "lv": 0, "rar": 0, "aff": []}); Sv.s.eq[k] = u; u += 1
-	Sv.s.sk.own[A[1]] = 1; Sv.s.sk.load[Sv.frame_of()][0] = A[1]; var c := Sv.make_cfg({"kind": "mission", "id": {"city": "m1", "desert": "m5", "snow": "m7", "orbit": "m11"}[A[2]], "diff": 0}); c.obj = "annihilate"; c.waves = [{"heavy": 1, "raider": 2, "grunt": 1}]; c.tutorial = false; c.ally = false; B = Battle.new(); add_child(B); B.setup(c); B.player.hp *= .6
+	var sid: String = A[1] if DB.skills.has(A[1]) else "salvo"; Sv.s.sk.own[sid] = 1; Sv.s.sk.load[Sv.frame_of()][0] = sid; var c := Sv.make_cfg({"kind": "mission", "id": {"city": "m1", "desert": "m5", "snow": "m7", "orbit": "m11"}[A[2]], "diff": 0}); c.obj = "annihilate"; c.waves = [{"heavy": 1, "raider": 2, "grunt": 1}]; c.tutorial = false; c.ally = false; B = Battle.new(); add_child(B); B.setup(c); B.player.hp *= .6
 func _process(_dt: float) -> void:
 	if busy: return
 	var a := Z.duplicate(); var P := [Vector3(2, 0, 46), Vector3(-17, 0, 54), Vector3(20, 0, 60), Vector3(-4, 0, 76)]; var F := B.foes(0); var p := B.player

@@ -61,7 +61,7 @@ func start(o: Dictionary) -> void:
 	await get_tree().create_timer(.15).timeout
 	drop(); await get_tree().process_frame
 	if hangar.is_inside_tree(): remove_child(hangar)
-	await _need(o); battle = Battle.new(); add_child(battle); move_child(battle, 0); battle.setup(cfg); battle.paused = true; battle.ended.connect(_ended); battle.buff_pick.connect(_buff); await get_tree().process_frame; await battle.warm()
+	await _need(o); battle = Battle.new(); add_child(battle); move_child(battle, 0); battle.setup(cfg); battle.paused = true; battle.ended.connect(_ended); battle.buff_pick.connect(_buff); await get_tree().process_frame; await battle.warm(); await hud.warm(battle)
 	while Time.get_ticks_msec() - t0 < 1400: await get_tree().process_frame
 	br.queue_free(); menu.page.visible = true; menu.hide_all(); battle.paused = false; hud.start(battle); pad.reset(); pad.active = true; pad.grab(); loading = false
 ## 網頁版第一章只需要第一包素材；其他戰場等第二包下載完再進場
@@ -74,10 +74,23 @@ func _ended(r: Dictionary) -> void:
 	if over: return
 	over = true; pad.active = false; pad.release(); hud.stop(); var w := Sv.settle(cur, r); menu.result(cur, r, w); Au.music("hangar")
 func _process(dt: float) -> void:
-	if battle and not loading and not battle.paused: battle.update(minf(dt, .1), pad.read(dt)); _ease(dt)
-## 連續數秒跑不動就自動降一級畫質；玩家自己調過畫質後不再介入
-var _slow := 0.0
+	if not battle or loading or battle.paused: _dt = 1 / 60.0; return
+	# 瀏覽器回報的影格間隔會抖動：小幅抖動取平均、真的掉格才照實推進，鏡頭與移動才會滑順
+	_dt = lerpf(_dt, dt, .12 if absf(dt - _dt) < _dt * .45 else 1.0); battle.update(minf(_dt, .1), pad.read(_dt)); _ease(dt)
+## 流暢度調節：以一秒平均的影格時間自動調整 3D 解析度，介面維持原解析度；降到底仍跑不動才降一級畫質
+var _dt := 1 / 60.0; var _sum := 0.0; var _cnt := 0; var _good := 0.0; var _bad := 0
 func _ease(dt: float) -> void:
-	_slow = maxf(0, _slow + (dt if dt > 1 / 26.0 else -dt * 2))
-	if _slow < 5 or Gfx.quality == 0 or Sv.s.set.get("qset", false): return
-	_slow = 0.0; Sv.s.set.q = Gfx.quality - 1; Gfx.apply(); Sv.store(); hud.toast_ = "裝置較吃力，已自動調低畫質"; hud.toast_t = 3.0
+	if not Sv.s.set.get("dyn", true): return
+	_sum += minf(dt, .1); _cnt += 1
+	if _sum < 1.0: return
+	var avg := _sum / _cnt; _sum = 0.0; _cnt = 0
+	if avg > 1 / 50.0:
+		_good = 0; _bad += 1
+		if _bad < 2 and avg < 1 / 38.0: return
+		_bad = 0
+		if Gfx.dyn > .62: Gfx.dyn = maxf(.6, Gfx.dyn * (.72 if avg > 1 / 34.0 else .86)); Gfx.rescale()
+		elif avg > 1 / 32.0 and Gfx.quality > 0 and not Sv.s.set.get("qset", false): Sv.s.set.q = Gfx.quality - 1; Gfx.dyn = .85; Gfx.apply(); Sv.store(); hud.toast_ = "裝置較吃力，已自動調低畫質"; hud.toast_t = 3.0
+	elif avg < 1 / 57.0:
+		_bad = 0; _good += 1
+		if _good > 12 and Gfx.dyn < 1: _good = 0; Gfx.dyn = minf(1, Gfx.dyn * 1.12); Gfx.rescale()
+	else: _good = 0

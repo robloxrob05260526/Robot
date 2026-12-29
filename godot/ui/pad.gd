@@ -131,5 +131,5 @@ func read(dt: float) -> Dictionary:
 	if edge.has("walk"): S.walk = not S.get("walk", false); Au.play("mech1", null, .4)
 	for i in 3:
 		if edge.has("sk%d" % (i + 1)): cast = i
-	var o := {"mx": m.x, "mz": -m.y, "lx": lk.x, "ly": lk.y if S.invert else -lk.y, "boost": m.length() > .7 and not (mode == "key" and S.get("walk", false)), "view": edge.has("view"), "dash": edge.has("dash") or keep.get("dash", 0.0) > now, "jump": h.call("jump"), "right": h.call("right"), "left": h.call("left"), "shoulder": h.call("shoulder"), "cast": cast, "od": edge.has("od"), "lock": edge.has("lock"), "reload": edge.has("reload")}
+	var o := {"mx": m.x, "mz": -m.y, "lx": lk.x, "ly": lk.y if S.invert else -lk.y, "boost": m.length() > .7 and not (mode == "key" and S.get("walk", false)), "view": edge.has("view"), "dash": edge.has("dash") or keep.get("dash", 0.0) > now, "rush": held.has("dash"), "jump": h.call("jump"), "right": h.call("right"), "left": h.call("left"), "shoulder": h.call("shoulder"), "cast": cast, "od": edge.has("od"), "lock": edge.has("lock"), "reload": edge.has("reload")}
 	edge = {}; return o

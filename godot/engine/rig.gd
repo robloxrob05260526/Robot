@@ -4,7 +4,7 @@ class_name Rig extends Node3D
 
 class Pose:
 	var fwd := 0.0; var side := 0.0; var vy := 0.0; var grounded := true; var boost := 0.0; var pitch := 0.0; var yaw := 0.0; var walk := 17.0
-	var aim_r := 0.0; var aim_l := 0.0; var stagger := 0.0; var guard := 0.0; var melee_stage := -1; var melee_t := 0.0; var melee_last := false; var charge := 0.0
+	var aim_r := 0.0; var aim_l := 0.0; var stagger := 0.0; var guard := 0.0; var melee_stage := -1; var melee_t := 0.0; var melee_last := false; var charge := 0.0; var rush := 0.0
 
 ## 手臂本身就是武器、沒有手掌的機體
 const GUNARM := ["grunt", "elite", "sentinel", "heavy", "missiler", "sniper", "titanx"]
@@ -20,7 +20,7 @@ const PAIR := ["pod", "twincannon", "vls"]
 var look := {}; var whips := []; var _lk := []  ## 自訂外觀、天線、可重新上色的材質
 var spec: Dictionary; var mats: Array[ShaderMaterial] = []; var body := Node3D.new(); var chest := Node3D.new(); var neck: Node3D
 var rest := Vector3.ZERO; var legs := []; var arms := []; var pods: Array[Node3D] = []; var jets: Array[MeshInstance3D] = []; var tall := 9.0; var gunarm := false
-var wR: Node3D; var wL: Node3D; var muzR := Vector3.ZERO; var muzL := Vector3.ZERO; var phase := 0.0; var pose := Pose.new(); var on_step: Callable
+var torso: MeshInstance3D; var launcher: MeshInstance3D; var blade := 6.0; var wR: Node3D; var wL: Node3D; var muzR := Vector3.ZERO; var muzL := Vector3.ZERO; var phase := 0.0; var pose := Pose.new(); var on_step: Callable
 ## 慣性：上身與骨盆都掛在彈簧上，起步前傾、煞車後仰、開火後座、受擊晃動都由同一組彈簧產生
 var hips := false; var _hw := 0.0; var _turn := false; var _x := Vector3.ZERO; var _xv := Vector3.ZERO; var _cx := Vector3.ZERO; var _cv := Vector3.ZERO; var _pf := 0.0; var _ps := 0.0; var _af := 0.0; var _as := 0.0; var fp := []
 var _k := {}; var _kick := [0.0, 0.0]; var _land := 0.0; var _t := 0.0; var _yaw := 0.0; var _pit := 0.0; var _step := -1; var leg_len := 5.0; var stride := 1.0
@@ -29,8 +29,8 @@ var _k := {}; var _kick := [0.0, 0.0]; var _land := 0.0; var _t := 0.0; var _yaw
 ## spec：head/core/arms/legs 為模型名；right/left/shoulder 為武器模型名（空字串代表沒有）；paint 可省略
 func setup(s: Dictionary) -> Rig:
 	spec = s; look = s.get("look", {}); var C: String = s.core; var L: String = s.legs; var A: String = s.arms; gunarm = A in GUNARM; var j := func(b: String, n: String) -> Vector3: return DB.joint(b, n)
-	add_child(body); rest = j.call(L, "waist"); body.position = rest; body.add_child(chest); _part(L, "hips", body); fp.append(_part(C, "torso", chest))
-	if s.get("launcher", true): fp.append(_part(C, "launcher", chest))
+	add_child(body); rest = j.call(L, "waist"); body.position = rest; body.add_child(chest); _part(L, "hips", body); torso = _part(C, "torso", chest); fp.append(torso)
+	if s.get("launcher", true): launcher = _part(C, "launcher", chest); fp.append(launcher)
 	neck = Node3D.new(); neck.position = j.call(C, "neck") - j.call(C, "waist"); chest.add_child(neck)
 	if s.head == "alien": _prop("head_seraph", neck)
 	else: _part(s.head, "head", neck)
@@ -43,7 +43,7 @@ func setup(s: Dictionary) -> Rig:
 		_part(A, "uarm_" + sd, S); _part(A, "farm_" + sd, e)
 		if gunarm: _part(A, "gun_" + sd, e)
 		arms.append({"s": S, "e": e, "S": S.position, "a": e.position, "b": hd.position, "x": -1.0 if sd == "R" else 1.0})
-	wR = _weapon(s.get("right", ""), 0); wL = _weapon(s.get("left", ""), 1); _shoulder(s.get("shoulder", ""), C)
+	wR = _weapon(s.get("right", ""), 0); wL = _weapon(s.get("left", ""), 1); blade = _blade_len(); _shoulder(s.get("shoulder", ""), C)
 	if gunarm:
 		muzR = _gun_tip(A, "R"); muzL = _gun_tip(A, "L")
 	tall = float(DB.mechs[L].joints.waist[1]) + float(DB.mechs[C].max[1]) - float(DB.mechs[C].joints.waist[1])
@@ -103,6 +103,9 @@ func _weapon(n: String, i: int) -> Node3D:
 	return w
 
 
+func _blade_len() -> float:
+	if not wL or wL.get_child_count() == 0: return 6.0
+	var m := wL.get_child(0) as MeshInstance3D; return (m.position.y + m.mesh.get_aabb().end.y) if m else 6.0
 func _shoulder(n: String, c: String) -> void:
 	var p: Vector3 = MOUNT.get(c, {}).get("pod", Vector3(1.4, 3.0, -1.0)); var xs := [-1.0, 1.0] if n in PAIR else [0.0]
 	for x: float in xs:
@@ -128,6 +131,21 @@ func muzzle(slot: String, i := 0) -> Vector3:
 	if gunarm: return arms[0 if r else 1].e.global_transform * (muzR if r else muzL)
 	var w := wR if r else wL
 	return w.global_transform * (muzR if r else muzL) if w else chest.global_transform * Vector3(0, 2, 2)
+
+
+## 打斷部位：把節點下的模型變成會飛的殘骸，原位置冒火花。回傳是否真的有東西掉下來
+func snap(what: String, fx: Fx, push: Vector3) -> bool:
+	var l: Array = {"left": [arms[1].s, wL], "right": [arms[0].s, wR], "head": [neck], "pack": [launcher], "pods": pods.map(func(z: Node3D) -> Node3D: return z.get_parent())}[what]; var ok := false; var own := {}
+	for n: Variant in l:
+		if not n or not n.visible: continue
+		var at := (n as Node3D).global_position; var big := 0
+		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false) + ([n] if n is MeshInstance3D else []):
+			if not m.is_visible_in_tree() or m.mesh is QuadMesh: continue
+			if not own.has(m.material_override): var c: ShaderMaterial = m.material_override.duplicate(); c.set_shader_parameter("dissolve", 0.0); c.set_shader_parameter("flash", 0.0); c.set_shader_parameter("rim", Color.BLACK); c.set_shader_parameter("burn", .55); own[m.material_override] = c
+			fx.debris(m.mesh, own[m.material_override], m.global_transform, push * randf_range(.6, 1.2) + Fx.rnd(7) + Vector3(0, randf_range(10, 20), 0)); ok = true; big += 1
+		n.visible = false
+		if big: fx.explode(at, .42); fx.sparks(at, 14, Color(1, .75, .4), 34, push.normalized()); fx.chips(at, 5, push.normalized(), 1.4)
+	return ok
 
 
 func kick(right: bool, n: float) -> void: _kick[0 if right else 1] = minf(1.6, _kick[0 if right else 1] + n * .8); _cv += Vector3(-n * .9, (-n if right else n) * .7, 0)
@@ -177,9 +195,10 @@ func update(dt: float, p := pose) -> void:
 	var st := int(phase * 2.0)
 	if st != _step and walk > .6 and on_step.is_valid(): on_step.call(-1.0 if st else 1.0)
 	_step = st
+	var ru := _s("ru", p.rush, 9, dt)
 	# 骨盆
 	var br := sin(_t * 1.7) * .05 * (1 - walk); var bob := -absf(sin(phase * TAU)) * .22 * walk + br - skate * leg_len * .13 - _land * .55 - stg * leg_len * .24 + air * .1; var w: Vector3 = DB.joint(spec.legs, "waist")
-	body.position = w + Vector3(sin(phase * TAU) * .16 * walk, bob + clampf(_x.y, -.9, .5), 0); var qh := Quaternion(Vector3.UP, hy); body.quaternion = Quaternion.from_euler(Vector3(_x.x + f * .16 * (1 + skate) + skate * .1 * signf(f + .01) * absf(f) + air * f * .2, 0, _x.z - sd * .2 * (.4 + skate + air) + sin(phase * TAU) * .035 * walk)) * qh
+	body.position = w + Vector3(sin(phase * TAU) * .16 * walk, bob + clampf(_x.y, -.9, .5), 0); var qh := Quaternion(Vector3.UP, hy); body.quaternion = Quaternion.from_euler(Vector3(_x.x + ru * .34 * absf(f) + f * .16 * (1 + skate) + skate * .1 * signf(f + .01) * absf(f) + air * f * .2, 0, _x.z - sd * .2 * (.4 + skate + air) + sin(phase * TAU) * .035 * walk)) * qh
 	# 腿
 	var inv := body.transform.affine_inverse(); var mv := Vector3(p.side, 0, p.fwd) / maxf(sp, .01)
 	for i in 2:
@@ -225,7 +244,7 @@ func update(dt: float, p := pose) -> void:
 	# 噴焰
 	var jt := maxf(p.boost, clampf(p.vy / 20.0, 0, 1) * air) + air * .25
 	for m in jets:
-		var v := _s("jet", jt, 12, dt / jets.size()); m.visible = v > .05; m.scale = Vector3(.8 + v * .5, (.6 + v * 2.6) * randf_range(.85, 1.15), .8 + v * .5); m.rotation.x = -.5 - f * .8
+		var v := _s("jet", jt, 12, dt / jets.size()); m.visible = v > .05; m.scale = Vector3(.8 + v * .5 + ru * .7, (.6 + v * 2.6 + ru * 3.0) * randf_range(.85, 1.15), .8 + v * .5 + ru * .7); m.rotation.x = -.5 - f * .8
 
 
 func _s(k: String, to: float, r: float, dt: float) -> float: _k[k] = lerpf(_k.get(k, 0.0), to, 1 - exp(-r * dt)); return _k[k]

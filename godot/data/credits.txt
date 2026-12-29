@@ -113,7 +113,7 @@ https://sketchfab.com/3d-models/0c37b0f92cb54e07a1e1c6c3df9f8439
 CC BY 4.0 授權條款：https://creativecommons.org/licenses/by/4.0/
 
 【其他素材】
-天空與環境光、地面與岩石掃描材質、掃描岩石／路燈／護欄／廢車模型：Poly Haven（polyhaven.com），CC0
+天空與環境光、地面與岩石掃描材質、掃描岩石／枯木／樹與灌木／路燈／護欄／廢車模型：Poly Haven（polyhaven.com），CC0
 浪板、草地與漆面磨損材質：ambientCG（ambientcg.com），CC0
 爆炸、火球、火焰與煙霧序列圖：Unity Labs Paris「Free VFX image sequences & flipbooks」，CC0
 槍口焰、電弧、火花、焦痕粒子圖：Kenney Particle Pack（kenney.nl），CC0

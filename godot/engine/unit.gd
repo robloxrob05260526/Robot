@@ -3,7 +3,7 @@ class_name Unit extends Node3D
 
 var team := 1; var vel := Vector3.ZERO; var yaw := 0.0; var hp := 1.0; var max_hp := 1.0; var r := 2.0; var h := 8.0; var uname := ""; var boss := false; var ace := false; var alive := true; var gone := false; var dead_t := 0.0
 var def := {"kin": 0.0, "eng": 0.0, "exp": 0.0}; var stag := 0.0; var stag_max := 200.0; var stag_t := 0.0; var stag_hold := 0.0; var inv := 0.0; var dmg := 1.0; var score := 0; var target: Unit; var solid := false; var last_hit := -9.0
-var phase := 0; var phases := 1; var objective := false; var spawn_t := 0.0; var flash := 0.0; var burn := 0.0; var d := {}; var B: Battle; var mats: Array[ShaderMaterial] = []; var ai := {}; var see := false; var ward := 0.0
+var phase := 0; var phases := 1; var objective := false; var spawn_t := 0.0; var flash := 0.0; var burn := 0.0; var d := {}; var B: Battle; var mats: Array[ShaderMaterial] = []; var ai := {}; var see := false; var jit := 0.0; var ward := 0.0
 
 
 func center() -> Vector3: return Vector3(position.x, position.y + h * .56, position.z)
@@ -11,6 +11,8 @@ func muz(_i := 0) -> Vector3: return center()
 func forward() -> Vector3: return Vector3(sin(yaw), 0, cos(yaw))
 func guard(_a: float, _from: Unit) -> float: return 1.0
 func on_stagger() -> void: pass
+## 受傷後檢查有沒有部位該被打斷
+func wear(_from: Vector3) -> void: pass
 func tick(_dt: float) -> void: pass
 
 

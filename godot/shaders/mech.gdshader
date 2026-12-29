@@ -17,6 +17,7 @@ uniform float dissolve = 0.0;
 uniform float bright = 1.0;
 uniform float dust = 0.0;
 uniform vec3 dust_col : source_color = vec3(0.5, 0.45, 0.38);
+uniform float near_fade = 0.0; // 大於 0 時，靠近鏡頭會以網點淡出，避免樹葉擋住視線
 uniform vec3 rim : source_color = vec3(0.0);
 varying vec3 lp;
 varying float wy;
@@ -27,6 +28,7 @@ void vertex() { lp = VERTEX; wy = (MODEL_MATRIX * vec4(NORMAL, 0.0)).y; }
 void fragment() {
 	vec3 a = texture(ta, UV).rgb; vec3 o = texture(to_, UV).rgb; vec3 n = texture(tn, UV).rgb;
 	if (dissolve > 0.0) { float d = n3(lp * 1.7) * 0.7 + n3(lp * 5.0) * 0.3; if (d < dissolve) discard; }
+	if (near_fade > 0.0) { vec2 g = mod(FRAGCOORD.xy, 4.0); float th = fract(dot(floor(g), vec2(0.4375, 0.8125)) + 0.03); if (th > smoothstep(near_fade * 0.35, near_fade, -VERTEX.z)) discard; }
 	float l = dot(a, vec3(0.3, 0.55, 0.15));
 	a = mix(a, pri.rgb * clamp(l * 2.6, 0.12, 1.5), n.b * paint_k);
 	a = mix(a, sec.rgb * clamp(l * 3.0, 0.1, 1.6), (1.0 - n.b) * (1.0 - o.r) * sec_k * (1.0 - o.b * 0.6));

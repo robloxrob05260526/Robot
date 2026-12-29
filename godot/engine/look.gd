@@ -190,10 +190,9 @@ static func _add(g: Rig, id: String) -> void:
 		"whip": _whip(g, Vector3(t.end.x * .55, top - .25, bz * .55), 4.2, .1)
 		"whip2": for x in [-1.0, 1.0]: _whip(g, Vector3(t.end.x * .6 * x, top - .25, bz * .5), 3.6 - x * .5, .12 * x)
 		"mast": _mast(g, Vector3(t.position.x * .5, top - .3, bz * .6))
-static func _steel() -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.albedo_color = Color(.11, .115, .12); m.metallic = .5; m.roughness = .5; return m
 static func _rod(to: Node3D, p: Vector3, l: float, r0: float, r1: float, m: Material) -> MeshInstance3D: var c := CylinderMesh.new(); c.bottom_radius = r0; c.top_radius = r1; c.height = l; c.radial_segments = 8; c.rings = 1; var i := MeshInstance3D.new(); i.mesh = c; i.material_override = m; to.add_child(i); i.position = p + Vector3(0, l / 2, 0); return i
-static func _whip(g: Rig, p: Vector3, l: float, tilt: float) -> void: var h := Node3D.new(); g.chest.add_child(h); h.position = p; h.rotation = Vector3(-.14, 0, -tilt); h.set_meta("whip", l); var m := _steel(); _rod(h, Vector3.ZERO, .45, .11, .085, m); _rod(h, Vector3(0, .45, 0), .3, .055, .055, m); _rod(h, Vector3(0, .7, 0), l, .032, .012, m); g.whips.append(h)
+static func _whip(g: Rig, p: Vector3, l: float, tilt: float) -> void: var h := Node3D.new(); g.chest.add_child(h); h.position = p; h.rotation = Vector3(-.14, 0, -tilt); h.set_meta("whip", l); var m := g._mat("prop", "rifle"); _rod(h, Vector3.ZERO, .45, .11, .085, m); _rod(h, Vector3(0, .45, 0), .3, .055, .055, m); _rod(h, Vector3(0, .7, 0), l, .032, .012, m); g.whips.append(h)
 static func _mast(g: Rig, p: Vector3) -> void:
-	var h := Node3D.new(); g.chest.add_child(h); h.position = p; var m := _steel(); _rod(h, Vector3.ZERO, 1.9, .1, .07, m)
+	var h := Node3D.new(); g.chest.add_child(h); h.position = p; var m := g._mat("prop", "rifle"); _rod(h, Vector3.ZERO, 1.9, .1, .07, m)
 	for i in 3: var a := _rod(h, Vector3(0, .95 + i * .36, 0), 1.0 - i * .22, .03, .03, m); a.rotation.z = PI / 2; a.position = Vector3(0, .95 + i * .36, 0)
 	var b := _rod(h, Vector3(0, 1.9, 0), .3, .13, .13, m); b.position.y = 2.0; _rod(h, Vector3(.2, .9, 0), 2.6, .022, .01, m)

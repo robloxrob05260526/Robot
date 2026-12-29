@@ -14,7 +14,7 @@ var nums := []; var hit_t := 0.0; var kill_t := 0.0; var hurt_dir := []; var hur
 
 
 func setup(c: Dictionary) -> Battle:
-	cfg = c; opt = Sv.s.set; arena = Arena.new(); add_child(arena); arena.setup(cfg.theme, int(cfg.seed)); fx = Fx.new(Gfx.quality); fx.dust_col = arena.look.dust; add_child(fx); var L: Dictionary = arena.look; fx.pm.set_shader_parameter("sun", Vector3(L.sun_c.r, L.sun_c.g, L.sun_c.b) * .95); fx.pm.set_shader_parameter("amb", Vector3(.62, .64, .68))
+	cfg = c; opt = Sv.s.set; arena = Arena.new(); add_child(arena); arena.setup(cfg.theme, int(cfg.seed)); fx = Fx.new(Gfx.quality); fx.dust_col = arena.look.dust; add_child(fx); fx.relief(arena); var L: Dictionary = arena.look; fx.pm.set_shader_parameter("sun", Vector3(L.sun_c.r, L.sun_c.g, L.sun_c.b) * .95); fx.pm.set_shader_parameter("amb", Vector3(.62, .64, .68))
 	add_child(cam); cam.far = 1800; cam.near = .3; cam.fov = 58; cam.make_current(); sk = SkillRunner.new(); sk.B = self; add_child(sk); skills = cfg.skills.map(func(s: Variant) -> Variant: return {"id": s.id, "lv": int(s.lv), "def": DB.skills[s.id], "cd": 0.0, "max": Sv.sk_cd(DB.skills[s.id], int(s.lv))} if s else null)
 	var f: Dictionary = cfg.frame; player = Mech.new().setup(self, 0, cfg.spec, f, f.right, f.left, f.shoulder); player.player = true; player.uname = "零號"; var s := arena.spot(20, 34, 8) if cfg.obj == "defend" else arena.spot(4, 30, 8); player.position = s; player.yaw = atan2(-s.x, -s.z); add_unit(player)
 	if cfg.obj == "defend":
@@ -27,7 +27,7 @@ func setup(c: Dictionary) -> Battle:
 	var bw: bool = cfg.waves.size() and (cfg.waves[0] as Dictionary).keys().any(func(k: String) -> bool: return DB.enemies[k].get("boss", false)); Au.music("boss" if bw else L.music); Au.loop("hum" if cfg.theme == "orbit" else "wind", .12 if cfg.theme == "orbit" else .3); Au.play("drum"); say(cfg.intro, 1.2)
 	if cfg.tutorial: tut = 1
 	return self
-func _block(p: Vector3) -> void: arena.boxes.append([p.x - 2.7, p.x + 2.7, p.z - 2.7, p.z + 2.7, 12.0])
+func _block(p: Vector3) -> void: arena.boxes.append([p.x - 2.7, p.x + 2.7, p.z - 2.7, p.z + 2.7, p.y + 12.0, p.y - 30])
 func add_unit(u: Unit) -> void: units.append(u); add_child(u); u.rotation.y = u.yaw
 func say(l: Array, delay := 0.0) -> void:
 	var at := t + delay
@@ -40,17 +40,57 @@ func spawn(id: String, n: int) -> void:
 	for i in n: spawn_q.append({"id": id, "t": t + i * .35})
 func _born(id: String) -> void:
 	var e: Dictionary = DB.enemies[id]; var D: Dictionary = DB.diffs[int(cfg.diff)]; var k: float = 1 + wave * .17 if cfg.obj == "endless" else cfg.power; var bs: bool = e.get("boss", false); var solo: bool = bs or e.get("ace", false); var hp: float = e.hp * (.62 + k * .38 if solo else k) * (3.1 if e.get("ace", false) else 1.7 if id == "b_kain" else 1.15 if bs else 1.0) * D.hp; var dm: float = e.dmg * (.7 + .3 * k) * D.dmg; var u: Unit
-	if e.kind == "mech": u = Mech.from_def(self, e, hp, dm, 1)
-	else: u = Machine.new().setup(self, 1, e, hp, dm)
+	var st: Array = _stock.get(id, [])
+	if st.size(): u = st.pop_back(); u.hp = hp; u.max_hp = hp; u.dmg = dm; u.visible = true
+	else: u = _make(id, hp, dm)
 	u.phases = int(e.get("phases", 1)); var c := reactor.position if reactor else player.position; var s := arena.spot(48, 74, 13, c) if bs else arena.spot(50, 125, 9) if e.kind == "reactor" else arena.spot(45, 125, 7) if e.kind == "turret" else arena.spot(58, 100, 6, c); u.position = s
-	if e.kind == "drone": u.position.y = 34
-	elif e.kind == "mech": u.position.y = 58 if not bs else 40 if e.get("fly", false) else 50
+	if e.kind == "drone": u.position.y = s.y + 34
+	elif e.kind == "mech": u.position.y = s.y + (58.0 if not bs else 40.0 if e.get("fly", false) else 50.0)
 	if e.kind == "reactor": _block(s)
 	u.yaw = atan2(player.position.x - s.x, player.position.z - s.z); u.target = player; add_unit(u)
 	if e.kind == "mech": fx.smoke(u.position, Vector3(0, 12, 0), 8, 18, 1.4, Color(.8, .8, .8), .4)
 	if solo:
 		banner.emit(e.name, "目標接近", "boss"); Au.play("siren"); Au.play("subdrop"); Au.music("boss")
 		if e.has("quote"): say([{"who": (e.name as String).split("・")[0], "t": e.quote}], 1.4)
+func _make(id: String, hp: float, dm: float) -> Unit:
+	var e: Dictionary = DB.enemies[id]; return Mech.from_def(self, e, hp, dm, 1) if e.kind == "mech" else Machine.new().setup(self, 1, e, hp, dm)
+## 進場前先把會出場的敵機組好、把所有特效與材質畫過一次，戰鬥中就不必臨時載入模型或編譯著色器
+var _amb := 0.0; var _stock := {}; var _want := {}; var _refill := 0.0
+func warm(show := true) -> void:
+	var need := {}
+	for w: Dictionary in cfg.waves:
+		for id: String in w: need[id] = maxi(need.get(id, 0), int(w[id]))
+	if cfg.obj == "endless":
+		for id: String in ["drone", "grunt", "raider", "tank", "sniper", "missiler", "heavy", "elite"]: need[id] = 2
+		for id: String in ["b_spider", "b_kain", "b_colossus", "b_seraph"]: need[id] = 1
+	for id: String in need.keys():
+		if "summon" in DB.enemies[id].get("abilities", []): need.drone = maxi(need.get("drone", 0), 3); need.grunt = maxi(need.get("grunt", 0), 1)
+	var st := Node3D.new(); add_child(st); st.global_transform = cam.global_transform; var n := 0
+	for id: String in need:
+		_want[id] = mini(int(need[id]), 4); _stock[id] = []
+		for i in _want[id]:
+			var u := _make(id, 1, 1); _stock[id].append(u)
+			if i == 0: st.add_child(u); u.position = Vector3((n % 7 - 3) * 9.0, -4, -46 - n / 7 * 12); u.reset_physics_interpolation(); n += 1
+		if show: await get_tree().process_frame
+	for k: String in ["hit0", "hit1", "hit2", "hit3", "clang0", "clang1", "clang2", "boom0", "boom1", "boom2", "boom3", "boom4", "step0", "step1", "stomp", "mech1", "mech2", "dash", "bassboom", "subdrop", "missile", "beam1", "laser1", "rifle1", "rifle2", "cannon", "rail", "slam", "thunder", "slash3", "metalhit", "metalbig", "shield", "charge", "powerup", "powerdown", "siren", "alert", "lock", "latch", "reload", "denied", "equip", "funnel", "drum", "scan", "radio", "tick"]: Au._stream(k)
+	fx.warm(cam); sk.warm(st)
+	if show:
+		for i in 4: await get_tree().process_frame
+	for id: String in _stock:
+		for u: Unit in _stock[id]:
+			if u.get_parent() == st: st.remove_child(u)
+			u.position = Vector3.ZERO; u.rotation = Vector3.ZERO
+	st.queue_free(); fx.cool()
+## 用掉的敵機趁空檔一台一台補回來，下一波才不會同時組裝
+func _restock(dt: float) -> void:
+	_refill -= dt
+	if _refill > 0 or spawn_q.size(): return
+	_refill = .5
+	for id: String in _want:
+		if _stock[id].size() < _want[id] and not DB.enemies[id].get("boss", false) and not DB.enemies[id].get("ace", false): _stock[id].append(_make(id, 1, 1)); return
+func _exit_tree() -> void:
+	for l: Array in _stock.values(): for u: Unit in l: u.free()
+	_stock = {}
 func next_wave() -> void:
 	wave += 1
 	if cfg.obj == "endless":
@@ -95,7 +135,8 @@ func missiles(u: Mech, w: Dictionary, mul: float) -> void:
 	var list := []
 	if u.player: list = foes(0).filter(func(e: Unit) -> bool: return e.center().distance_to(u.position) < 190 and absf(wrapf(atan2(e.position.x - u.position.x, e.position.z - u.position.z) - cy, -PI, PI)) < .95); list.sort_custom(func(a: Unit, b: Unit) -> bool: return a == lock or (b != lock and a.position.distance_to(u.position) < b.position.distance_to(u.position)))
 	elif u.target: list = [u.target]
-	for i in int(w.count): var q := u.muzzle("shoulder", i); var s := 1.0 if i % 2 else -1.0; var f := u.forward(); var v: Vector3 = Vector3(f.x * .9 + f.z * s * randf_range(.2, .8), (1.6 if w.model == "vls" else .5) + randf() * .5, f.z * .9 - f.x * s * randf_range(.2, .8)).normalized() * w.speed * randf_range(.5, .8); missile(u, q, v, w.dmg * mul, w.impact, list[i % mini(list.size(), 6 if u.player else 1)] if list.size() else null, w.speed * 1.15, w.homing * (1.6 if u.player else 1.0), w.splash, .18 + i * .035); fx.muzzle(q, v.normalized(), Color(1, .6, .3), 1)
+	for i in int(w.count): var q := u.muzzle("shoulder", i); var s := 1.0 if i % 2 else -1.0; var f := u.forward(); var v: Vector3 = Vector3(f.x * .9 + f.z * s * randf_range(.2, .8), (1.6 if w.model == "vls" else .5) + randf() * .5, f.z * .9 - f.x * s * randf_range(.2, .8)).normalized() * w.speed * randf_range(.5, .8); missile(u, q, v, w.dmg * mul, w.impact, list[i % mini(list.size(), 6 if u.player else 1)] if list.size() else null, w.speed * 1.15, w.homing * (1.6 if u.player else 1.0), w.splash, .18 + i * .035); fx.muzzle(q, v.normalized(), Color(1, .6, .3), 1.35); fx.p(q - v.normalized() * 1.5, -v.normalized() * 16, 1.6, 6, .9, Color(.8, .78, .75), Fx.WISP if i % 2 else Fx.SMOKE, false, 0, 2.6, 0, .6); fx.p(q - v.normalized(), -v.normalized(), 2.2, 3, .1, Color(1, .7, .4) * 4, Fx.MUZ, true, -1.8)
+	if u.player: fov_kick += 5; shake(.35); jolt(Vector3(0, -3, 6)); rumble(.6, .9, .25); vibrate(26); Au.play("bassboom", null, .4, 1.6)
 func slash_wave(u: Unit, p: Vector3, dir: Vector3, dm: float, w: Dictionary) -> void:
 	var tg := melee_target() if u == player else u.target
 	if tg and tg.alive: dir = (tg.center() - p).normalized()
@@ -126,8 +167,12 @@ func _fly(dt: float) -> void:
 			else:
 				var sp := minf(s.speed, v.length() + 130 * h); var dir := v.normalized()
 				if tg and tg.alive: dir = dir.slerp((tg.center() - p).normalized(), clampf(s.homing * h * (1 + s.t * .8), 0, 1)) if dir.dot((tg.center() - p).normalized()) > -.99 else dir
+				var far := tg != null and tg.alive and p.distance_to(tg.center()) > 26; var ph: float = s.get_or_add("ph", randf() * TAU)  # 群飛時互相纏繞，接近目標才收束
+				if far: var up := dir.cross(Vector3.UP).normalized(); dir = (dir + (up * cos(s.t * 7 + ph) + up.cross(dir) * sin(s.t * 7 + ph)) * minf(.9, 5.0 * h)).normalized()
 				v = dir * sp
-				if randf() < h * 42: fx.smoke(p - dir, Vector3.ZERO, .7, 2.6, .9, Color(.82, .8, .78), .3)
+				if not s.has("tr"): s.tr = fx.trail(1, Color(.86, .84, .81), .85, .035); fx.p(p, -dir, 2.4, 3.4, .1, Color(1, .7, .4) * 5, Fx.MUZ, true, -2.2)
+				if s.tr: s.tr.add(p - dir, Vector3.ZERO, 1.0)
+				if randf() < h * (14 if s.tr else 42): fx.smoke(p - dir, Vector3.ZERO, .8, 3.2, 1.1, Color(.82, .8, .78), .3)
 			s.v = v
 		if not dead:
 			var n := p + v * h; var hit: Unit; var best := 2.0; var seg := n - p; var sl := seg.length_squared()
@@ -146,10 +191,12 @@ func _fly(dt: float) -> void:
 					if s.splash > 0: _boom(s, at, hit)
 					dead = true
 			elif arena.inside(n):
-				if s.k != "wave" or n.y > 0:
+				if s.k != "wave":
 					dead = true
 					if s.splash > 0: _boom(s, p, null)
-					else: fx.sparks(p, 2, Color(1, .8, .5), 12); fx.dust(p, 1, .6, 3)
+					else:
+						fx.sparks(p, 3, Color(1, .8, .5), 18, Vector3.UP); fx.dust(p, 1, .7, 3)
+						if s.own == player: fx.chips(p, 1, Vector3.UP, .5, fx.dust_col * .6); if randf() < .4 and p.y - fx.gnd(p.x, p.z) < 3: fx.dirt(p, .28)
 			s.p = n; p = n
 		if i >= shots.size(): return  # 首領倒下時會清掉所有彈體
 		if dead: shots[i] = shots[-1]; shots.pop_back(); continue
@@ -162,10 +209,12 @@ func _fly(dt: float) -> void:
 		cnt[kk] = j + 1
 		if kk == "missile":
 			m.set_instance_transform(j, Transform3D(Basis(Rig.arc(Vector3.UP, v)), p)); m.set_instance_color(j, Color(.72, .7, .66))
-			if s.t >= s.delay: fx.p(p - v.normalized() * .8, -v.normalized(), 1.0, .8, .045, Color(1, .7, .38) * 5, Fx.MUZ, true, -2.6); fx.p(p - v.normalized() * 1.2, Vector3.ZERO, 2.0, 1.0, .05, Color(1, .6, .28) * 3, Fx.GLOW)
+			if s.t >= s.delay: fx.p(p - v.normalized() * .8, -v.normalized(), 1.5, 1.2, .045, Color(1, .7, .38) * 5, Fx.MUZ, true, -3.0); fx.p(p - v.normalized() * 1.2, Vector3.ZERO, 3.2, 1.4, .05, Color(1, .6, .28) * 3, Fx.GLOW)
 		else: m.set_instance_transform(j, Transform3D(Basis(Rig.arc(Vector3.UP, v)) * Basis.from_scale(Vector3(s.w, s.len, s.w)), p)); m.set_instance_color(j, Fx.tone(s.col) * (3.4 if kk != "orb" else 2.6))
 	for k in cnt: fx.trace[k].visible_instance_count = cnt[k]
-func _boom(s: Dictionary, at: Vector3, hit: Unit) -> void: fx.explode(at, clampf(s.splash / 8.0, .55, 1.6)); Au.play("boom", at, .8 if s.splash > 7 else .5); in_skill = s.sk; blast(at, s.splash, s.dmg * .75, s.imp * .7, s.type, s.own if is_instance_valid(s.own) else null, s.team, hit); in_skill = false
+func _boom(s: Dictionary, at: Vector3, hit: Unit) -> void:
+	var pl: bool = is_instance_valid(s.own) and s.own == player; fx.explode(at, clampf(s.splash / 8.0, .55, 1.6) * (1.2 if pl else 1.0)); shake(.14 if pl else .1, at); if s.splash > 7: sk.dome(at, s.splash * 1.5, .3, .06)
+	Au.play("boom", at, .8 if s.splash > 7 else .5); in_skill = s.sk; blast(at, s.splash, s.dmg * .75, s.imp * .7, s.type, s.own if is_instance_valid(s.own) else null, s.team, hit); in_skill = false
 
 
 # ── 傷害 ──
@@ -184,7 +233,7 @@ func damage(e: Unit, raw: float, imp: float, type: String, from: Unit, at: Vecto
 	if e.stag_t > 0: dm *= 1.25 if pl else 1.6
 	dm *= randf_range(.95, 1.05)
 	if e == ally: dm *= .4
-	e.hp -= dm; e.last_hit = t; e.flash = minf(.9, e.flash + (.6 if big else .22)); fx.hit(at, Color(.62, .82, 1) if type == "eng" else Color(1, .75, .44), 1.9 if big else .8)
+	e.hp -= dm; e.last_hit = t; e.flash = minf(.9, e.flash + (.6 if big else .22)); fx.hit(at, Color(.62, .82, 1) if type == "eng" else Color(1, .75, .44), 1.9 if big else 1.05 if me else .8, (at - from.center()).normalized() if from else Vector3.ZERO); e.jit = minf(1.1, e.jit + (.9 if big else .3)); e.wear(from.position if from else at)
 	if e is Mech and from: e.on_hit(from.position, .55 if big else .1)
 	if not pl: Au.play("clang" if mel else "hit", at, 1.0 if me else .4)
 	if e.stag_t <= 0 and e.stag_max < 1e8:
@@ -195,6 +244,7 @@ func damage(e: Unit, raw: float, imp: float, type: String, from: Unit, at: Vecto
 				stat("staggers"); add_od(8); toast.emit("敵機失衡！傷害提升")
 				if e.boss: slow = maxf(slow, .5); shake(.6)
 	if me:
+		if (big or crit or dm > e.max_hp * .1) and not mel and t - _stop_at > .3: _stop_at = t; stop = maxf(stop, .055 if big else .03); fov_kick -= 1.5
 		dealt += dm; hit_t = .12; add_od(minf(5, dm / 2600) if in_skill else dm / 900 * 1.1); combo += 1; combo_t = 3; max_combo = maxi(max_combo, combo)
 		if opt.numbers:
 			var l := nums.filter(func(n: Dictionary) -> bool: return n.t < .14 and not n.big and not big and not crit and (n.p as Vector3).distance_to(at) < 5)
@@ -206,6 +256,10 @@ func damage(e: Unit, raw: float, imp: float, type: String, from: Unit, at: Vecto
 		if from: hurt_dir.append({"a": atan2(from.position.x - e.position.x, from.position.z - e.position.z), "t": 0.0})
 		if hurt_dir.size() > 6: hurt_dir.pop_front()
 	if e.hp <= 0: e.hp = 0; _kill(e, from)
+var _stop_at := -1.0; var breaks := 0
+## 部位被打斷：短暫定格、鏡頭衝擊與提示
+func part_broken(e: Mech, k: String) -> void:
+	breaks += 1; stat("breaks"); toast.emit("部位破壞　" + Mech.PART[k]); stop = maxf(stop, .11); shake(.45, e.position); fov_kick -= 5; score += 40; add_od(5); rumble(.6, .9, .16)
 func stagger(e: Unit, s: float) -> void: e.stag = e.stag_max; e.stag_t = s; e.on_stagger(); Au.play("metalbig", e.position); fx.sparks(e.center(), 16, Color(1, .8, .4), 30); fx.smoke(e.center(), Vector3(0, 4, 0), 5, 10, .8, Color(.3, .3, .3), .4)
 func stun(e: Unit, k: float, s: float) -> void:
 	if e.stag_max > 1e8: return
@@ -213,6 +267,7 @@ func stun(e: Unit, k: float, s: float) -> void:
 	if e.stag >= e.stag_max and e.stag_t <= 0: stagger(e, s)
 func _kill(e: Unit, from: Unit) -> void:
 	e.die()
+	if from == player and e.team == 1 and not e.boss: stop = maxf(stop, .08); fov_kick -= 4; rumble(.8, .9, .2)
 	if e == player: finish(false); return
 	if e.team == 0:
 		if e == reactor: toast.emit("反應爐被摧毀"); finish(false)
@@ -390,6 +445,10 @@ func update(real: float, a: Dictionary) -> void:
 				units.remove_at(i); u.queue_free()
 				for x: Unit in units:
 					if x.target == u: x.target = player
+	_restock(real); _amb -= real
+	if _amb <= 0:  # 戰場殘骸持續冒煙
+		_amb = .45
+		for q: Vector3 in arena.fires: if q.distance_to(cam_pos) < 130: fx.p(q, Vector3(randf_range(1, 3), randf_range(5, 8), randf_range(-.6, .6)), 2.2, 11, randf_range(3.2, 4.4), Color(.11, .105, .1), Fx.WISP, false, 0, .3, 0, .6); fx.p(q - Vector3(0, .8, 0), Vector3.UP * .4, 2.6, 2.2, 1.0, Color(1, .88, .78), Fx.FLAME, false, -1.8)
 	dodge_cd -= dt; combo_t -= dt; hit_t -= real; kill_t -= real; hurt = lerpf(hurt, (.3 + .12 * sin(t * 6)) if player.alive and player.hp < player.max_hp * .25 else 0.0, 1 - exp(-4 * real)); white = lerpf(white, 0, 1 - exp(-5 * real))
 	if combo_t <= 0: combo = 0
 	for n: Dictionary in nums: n.t += real
@@ -397,7 +456,7 @@ func update(real: float, a: Dictionary) -> void:
 	for x: Dictionary in hurt_dir: x.t += real
 	hurt_dir = hurt_dir.filter(func(x: Dictionary) -> bool: return x.t < 1); _camera(real); Au.ear = cam.global_position
 	if cfg.theme == "snow" and randf() < real * 60: fx.p(cam_pos + Vector3(randf_range(-40, 40), randf_range(5, 25), randf_range(-40, 40)), Vector3(-6, -7, 3), .22, .22, 3.5, Color(.95, .97, 1), Fx.GLOW, false, 0, 0, 0, .8)
-	if cfg.theme == "desert" and randf() < real * 5: var q := player.position + Vector3(randf_range(-60, 60), 1.5, randf_range(-60, 60)); fx.smoke(q, Vector3(9, .5, 3), 6, 14, 3, arena.look.dust, .1)
+	if cfg.theme == "desert" and randf() < real * 5: var q := player.position + Vector3(randf_range(-60, 60), 0, randf_range(-60, 60)); q.y = arena.hy(q.x, q.z) + 1.5; fx.smoke(q, Vector3(9, .5, 3), 6, 14, 3, arena.look.dust, .1)
 	if state != "end": Au.loop("thruster", clampf(.12 + player.vel.length() * .0035, 0, .42) if player.rig.pose.boost > 0 or not player.grounded else .03, .75 + player.vel.length() * .007); var tn := clampf(absf(wrapf(player.ctl.face - player.yaw, -PI, PI)) * 3.0, 0, 1); _srv = lerpf(_srv, maxf(tn, .35 if player.rig._turn else 0.0), 1 - exp(-10 * real)); Au.loop("servo", _srv * .16, .8 + _srv * .5); Au.loop("skid", player.skid * .4 * clampf(player.vel.length() / 45, 0, 1), .8 + player.vel.length() * .006)
 	else:
 		end_t += real
@@ -424,14 +483,14 @@ func _pickups(dt: float) -> void:
 	for i in range(picks.size() - 1, -1, -1):
 		var x: Dictionary = picks[i]; x.t += dt; var m: Node3D = x.m; var q := player.center() - m.position; m.rotation.y += dt * 2
 		if q.length() < 24 and x.t > .5: m.position += q.normalized() * dt * (30 + x.t * 20)
-		else: m.position.y = maxf(1.2, m.position.y - 12 * dt)
+		else: m.position.y = maxf(arena.floor_at(m.position.x, m.position.z, m.position.y) + 1.2, m.position.y - 12 * dt)
 		if q.length() < 4 and player.alive: player.hp = minf(player.max_hp, player.hp + player.max_hp * x.heal); Au.play("equip"); toast.emit("回收維修組件，AP 回復 %d%%" % int(x.heal * 100)); m.queue_free(); picks.remove_at(i)
 		elif x.t > 25: m.queue_free(); picks.remove_at(i)
 
 
 func _control(a: Dictionary, real: float) -> void:
 	var p := player; var c := p.ctl; var play := state == "play" and p.alive; var fine := .55 if zoom > 1.3 else 1.0; cy = wrapf(cy - a.lx * fine, -PI, PI); cp = clampf(cp + a.ly * fine, -.75, .95); var f := Vector3(sin(cy), 0, cos(cy)); var rt := Vector3(-f.z, 0, f.x); var mv: Vector3 = rt * a.mx + f * a.mz
-	c.x = mv.x if play else 0.0; c.z = mv.z if play else 0.0; c.boost = a.boost and play; c.dash = a.dash and play; c.jump = a.jump and play; c.right = a.right and play; c.left = a.left and play; c.shoulder = a.shoulder and play
+	c.x = mv.x if play else 0.0; c.z = mv.z if play else 0.0; c.boost = a.boost and play; c.dash = a.dash and play; c.jump = a.jump and play; c.rush = a.get("rush", false) and play; c.look = cp + .05; c.right = a.right and play; c.left = a.left and play; c.shoulder = a.shoulder and play
 	# 鎖定
 	var eye := cam.global_position; var fwd := -cam.global_basis.z; var L: float = cfg.frame.lock
 	if lock and (not is_instance_valid(lock) or not lock.alive or lock.position.distance_to(p.position) > L * 1.25): lock = null
@@ -486,15 +545,15 @@ func _camera(real: float) -> void:
 	var first: bool = int(opt.get("view", 0)) == 1 and state == "play" and p.alive and zoom < 1.1 and p.over.is_empty() and p.melee.is_empty(); fpv = move_toward(fpv, 1.0 if first else 0.0, real * 5); _fp(fpv > .5)
 	var s := tr * tr; var bz: float = (.012 if p.rig.pose.boost > .3 else 0.0) * opt.shake; var nz: Vector3 = Vector3(sin(t * 61), sin(t * 53 + 2), sin(t * 47 + 4)) * (s * .9 + bz)
 	if fpv > .5: _first(real, nz); return
-	var yaw := cy + _cyw + kick_y; var pit := cp + kick; var dist := 14.6 + minf(4.5, p.vel.length() * .055) + (6.0 if lock and lock.h > 16 else 0.0); var focus := p.position + Vector3(0, 9.6, 0); var side := 3.2; var ta := get_viewport().get_visible_rect().size.aspect() < 1.0; dist *= zoom; dist += sway.z
+	var yaw := cy + _cyw + kick_y; var pit := cp + kick; var dist := 14.6 + minf(4.5, p.vel.length() * .05) + p.rush_k * 2.2 + (6.0 if lock and lock.h > 16 else 0.0); var focus := p.position + Vector3(0, 9.6, 0); var side := 3.2; var ta := get_viewport().get_visible_rect().size.aspect() < 1.0; dist *= zoom; dist += sway.z
 	if ta: side = 1.2; dist *= 1.35; focus.y += 1.5
 	if state == "intro": var k := smoothstep(0, 3.0, t); yaw += (1 - k) * 2.5; dist = lerpf(10, dist, k); pit = lerpf(.12, pit, k); side *= k
 	if state in ["end", "done"]: yaw += end_t * .22; dist += end_t * 1.4; pit = lerpf(pit, -.12, minf(1, end_t))
-	var f := Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)); var rt := Vector3(-cos(yaw), 0, sin(yaw)); cam_pos = cam_pos.lerp(focus, 1 - exp(-14 * real)); var ct := cam_pos + rt * sway.x + Vector3(0, sway.y, 0); var o := ct + rt * minf(side, maxf(0, arena.ray(ct, rt, side + 1.5) - 1.5)); var L := minf(arena.ray(o, -f, dist + 2), arena.ray(ct, -f, dist + 2)); var at := o - f * maxf(3, minf(dist, L - 1.8))
+	var f := Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)); var rt := Vector3(-cos(yaw), 0, sin(yaw)); cam_pos = cam_pos.lerp(focus, 1 - exp(-19 * real)); var ct := cam_pos + rt * sway.x + Vector3(0, sway.y, 0); var o := ct + rt * minf(side, maxf(0, arena.ray(ct, rt, side + 1.5) - 1.5)); var L := minf(arena.ray(o, -f, dist + 2), arena.ray(ct, -f, dist + 2)); var at := o - f * maxf(3, minf(dist, L - 1.8))
 	for i in 6:
 		if not arena.inside(at - f * 1.2): break
 		at = at.lerp(o, .3)
-	at.y = maxf(1.2, at.y); cam.global_position = at + nz; cam.look_at(at + f * 30, Vector3.UP); cam.rotate_object_local(Vector3.BACK, sin(t * 40) * s * .03 + _roll); cam.fov = 58 + fov_kick + minf(8, p.vel.length() * .075)
+	at.y = maxf(arena.hy(at.x, at.z) + 1.2, at.y); cam.global_position = at + nz; cam.look_at(at + f * 30, Vector3.UP); cam.rotate_object_local(Vector3.BACK, sin(t * 40) * s * .03 + _roll); cam.fov = 58 + minf(18, fov_kick) + minf(8, p.vel.length() * .075) + p.rush_k * 9
 
 
 ## 駕駛艙視角：鏡頭在機體胸口，儀表板以自己的慣性跟隨視線，隨步伐與受擊晃動

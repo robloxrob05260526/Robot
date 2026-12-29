@@ -40,8 +40,16 @@ func _shot(from: Vector3, to: Vector3, dm: float, sp: float, spread := .02, spla
 func _lead(from: Vector3, sp: float, k := .6) -> Vector3: return target.center() + target.vel * (from.distance_to(target.center()) / sp) * k
 
 
+func die() -> void:
+	super(); var l := []
+	if gun: l.append(gun)
+	for q: Dictionary in legs: if randf() < .6: l.append(q.k.get_child(0))
+	if kind == "drone": l.append(body.get_child(0))
+	for m: MeshInstance3D in l: var c: ShaderMaterial = _m.duplicate(); c.set_shader_parameter("dissolve", 0.0); c.set_shader_parameter("burn", .7); B.fx.debris(m.mesh, c, m.global_transform, vel * .6 + Fx.rnd(8) + Vector3(0, 17, 0)); m.visible = false
+
+
 func tick(dt: float) -> void:
-	base_tick(dt); t += dt; var p := position; var stun := stag_t > 0; setp("dissolve", maxf(0, 1 - spawn_t * 1.4) if alive else clampf((dead_t - (1.4 if boss else 0.0)) * 1.2, 0, 1.05))
+	base_tick(dt); jit = lerpf(jit, 0, 1 - exp(-13 * dt)); body.position.x = randf_range(-.4, .4) * jit; body.position.z = randf_range(-.4, .4) * jit; t += dt; var p := position; var stun := stag_t > 0; setp("dissolve", maxf(0, 1 - spawn_t * 1.4) if alive else clampf((dead_t - (1.4 if boss else 0.0)) * 1.2, 0, 1.05))
 	if not alive:
 		dead_t += dt
 		if kind == "drone": vel.y -= 30 * dt; body.rotation.z += dt * 7; position += vel * dt
@@ -66,7 +74,7 @@ func tick(dt: float) -> void:
 				burst += 1; cd = .13 if burst % 5 else randf_range(1.8, 3); var q := center() + forward() * 2; _shot(q, _lead(q, 170), 42, 170, .03)
 		"tank", "turret":
 			if kind == "tank":
-				mv.call(62, 18, 1.4, 0.0 if stun else d.speed); p += vel * dt; p = B.arena.push(p, 3.4); p.y = .5 + sin(t * 2) * .12; position = p; yaw = lerp_angle(yaw, atan2(vel.x, vel.z) if vel.length() > 2 else yaw, 1 - exp(-2 * dt)); body.rotation.x = sin(t * 1.3) * .02
+				mv.call(62, 18, 1.4, 0.0 if stun else d.speed); p += vel * dt; p = B.arena.push(p, 3.4); p.y = lerpf(p.y, B.arena.floor_at(p.x, p.z, p.y + 3) + .5, 1 - exp(-9 * dt)) + sin(t * 2) * .01; position = p; yaw = lerp_angle(yaw, atan2(vel.x, vel.z) if vel.length() > 2 else yaw, 1 - exp(-2 * dt)); body.rotation.x = sin(t * 1.3) * .02
 				if randf() < dt * 14: B.fx.dust(p, 1, 1.3, 7)
 			ty = wrapf(ty + clampf(wrapf(fc - ty, -PI, PI), -1.6 * dt, 1.6 * dt), -PI, PI); gun.rotation = Vector3(clampf(-atan2(target.center().y - center().y, ds), -.7, .3), ty - yaw, 0); cd -= dt
 			if cd <= 0 and not stun and absf(wrapf(fc - ty, -PI, PI)) < .12 and B.state == "play" and ds < 150 and B.arena.sees(center() + Vector3(0, 1, 0), target.center()) and B.token(self):
@@ -79,7 +87,7 @@ func tick(dt: float) -> void:
 			if not stun: yaw = wrapf(yaw + clampf(wrapf(fc - yaw, -PI, PI), -.9 * dt, .9 * dt), -PI, PI)
 			cd -= dt
 			if not stun and not busy and cd <= 0 and B.state == "play": burst = (burst + 1) % 14; cd = .1 if burst else 1.7; var q := body.global_transform * Vector3(2.6 if burst % 2 else -2.6, 8, 5); _shot(q, _lead(q, 150, .55), 68, 150, .03, 0.0, Color(1, .36, .3))
-			p += vel * dt; p.y = 0; p = B.arena.push(p, 7); var l := Vector2(p.x, p.z).length()
+			p += vel * dt; p.y = lerpf(p.y, B.arena.hy(p.x, p.z), 1 - exp(-5 * dt)); p = B.arena.push(p, 7); var l := Vector2(p.x, p.z).length()
 			if l > 134: p.x *= 134 / l; p.z *= 134 / l
 			position = p; crouch = lerpf(crouch, 1.0 if stun else 0.0, 1 - exp(-6 * dt)); _legs(dt)
 	rotation.y = yaw
@@ -88,10 +96,10 @@ func tick(dt: float) -> void:
 func _legs(dt: float) -> void:
 	body.position.y = -crouch * 4.4 + sin(t * 1.6) * .25; body.rotation = Vector3(sin(t * 1.3) * .02 + crouch * .12, 0, crouch * .1); var gt := Transform3D(Basis(Vector3.UP, yaw), position); var mvn := legs.filter(func(l: Dictionary) -> bool: return l.t < 1).size()
 	for l: Dictionary in legs:
-		var want: Vector3 = gt * (l.rest as Vector3); want.y = 0
+		var want: Vector3 = gt * (l.rest as Vector3); want.y = B.arena.hy(want.x, want.z)
 		if not l.init: l.init = true; l.foot = want
-		if l.t >= 1 and mvn < 2 and l.foot.distance_to(want) > 3.2: l.t = 0.0; l.from = l.foot; l.to = want + Vector3(vel.x, 0, vel.z) * .22; mvn += 1
+		if l.t >= 1 and mvn < 2 and l.foot.distance_to(want) > 3.2: l.t = 0.0; l.from = l.foot; l.to = want + Vector3(vel.x, 0, vel.z) * .22; l.to.y = B.arena.hy(l.to.x, l.to.z); mvn += 1
 		if l.t < 1:
 			l.t += dt * 3.6; var k: float = minf(1, l.t); l.foot = (l.from as Vector3).lerp(l.to, k) + Vector3(0, sin(k * PI) * 3.2, 0)
-			if l.t >= 1: l.foot.y = 0; B.fx.dust(l.foot, 5, 1.4, 8); Au.play("step", l.foot, 1.3, .6); B.shake(.16, l.foot)
+			if l.t >= 1: l.foot.y = B.arena.hy(l.foot.x, l.foot.z); B.fx.dust(l.foot, 5, 1.4, 8); Au.play("step", l.foot, 1.3, .6); B.shake(.16, l.foot)
 		var A: Vector3 = l.A + Vector3(0, body.position.y, 0); var T: Vector3 = gt.affine_inverse() * (l.foot as Vector3); var pole: Vector3 = Vector3(l.A.x, 0, l.A.z).normalized() * .3 + Vector3.UP; var q := Rig.ik(A, T, l.u, l.l, pole); l.a.position = A; l.a.quaternion = q[0]; l.k.quaternion = (q[0] as Quaternion).inverse() * q[1]

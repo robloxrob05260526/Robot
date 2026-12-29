@@ -74,4 +74,5 @@ func can_build(sv: Dictionary) -> bool:
 	for sl in ["head", "core", "arms", "legs", "booster", "generator", "right", "left", "shoulder"]:
 		var it: Dictionary = Sv.worn(sl, sv)
 		if it and DB.parts[it.id].series != "vanguard": return false
-	return true
+	var lk: Dictionary = sv.look  # 自訂外觀用到的模型也要在第一包內
+	return lk.part.values().all(func(m: String) -> bool: return m in ["titan", "raider", "grunt"] or DB.props.has(m) or m == "greatsword") and lk.add.values().all(func(a: String) -> bool: return a not in ["backblade", "backtwin", "plates", "shogplates", "hipblade"])

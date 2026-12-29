@@ -17,6 +17,7 @@ const SIZE := {"pod": .78, "vls": .85, "head_seraph": 1.15, "twincannon": .85}; 
 const MELEE := ["blade", "katana", "greatsword", "tachi"]
 const PAIR := ["pod", "twincannon", "vls"]
 
+var look := {}; var whips := []; var _lk := []  ## 自訂外觀、天線、可重新上色的材質
 var spec: Dictionary; var mats: Array[ShaderMaterial] = []; var body := Node3D.new(); var chest := Node3D.new(); var neck: Node3D
 var rest := Vector3.ZERO; var legs := []; var arms := []; var pods: Array[Node3D] = []; var jets: Array[MeshInstance3D] = []; var tall := 9.0; var gunarm := false
 var torso: MeshInstance3D; var launcher: MeshInstance3D; var blade := 6.0; var wR: Node3D; var wL: Node3D; var muzR := Vector3.ZERO; var muzL := Vector3.ZERO; var phase := 0.0; var pose := Pose.new(); var on_step: Callable
@@ -27,7 +28,7 @@ var _k := {}; var _kick := [0.0, 0.0]; var _land := 0.0; var _t := 0.0; var _yaw
 
 ## spec：head/core/arms/legs 為模型名；right/left/shoulder 為武器模型名（空字串代表沒有）；paint 可省略
 func setup(s: Dictionary) -> Rig:
-	spec = s; var C: String = s.core; var L: String = s.legs; var A: String = s.arms; gunarm = A in GUNARM; var j := func(b: String, n: String) -> Vector3: return DB.joint(b, n)
+	spec = s; look = s.get("look", {}); var C: String = s.core; var L: String = s.legs; var A: String = s.arms; gunarm = A in GUNARM; var j := func(b: String, n: String) -> Vector3: return DB.joint(b, n)
 	add_child(body); rest = j.call(L, "waist"); body.position = rest; body.add_child(chest); _part(L, "hips", body); torso = _part(C, "torso", chest); fp.append(torso)
 	if s.get("launcher", true): launcher = _part(C, "launcher", chest); fp.append(launcher)
 	neck = Node3D.new(); neck.position = j.call(C, "neck") - j.call(C, "waist"); chest.add_child(neck)
@@ -49,7 +50,8 @@ func setup(s: Dictionary) -> Rig:
 	for p: Vector3 in MOUNT.get(C, {}).get("jet", [Vector3(.8, 1.2, -1.6)]):
 		for x in [-1.0, 1.0]:
 			var m := MeshInstance3D.new(); m.mesh = Fx.jet_mesh(); m.material_override = Fx.jet_mat(); m.position = Vector3(p.x * x, p.y, p.z); m.rotation.x = -0.5; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visible = false; chest.add_child(m); jets.append(m)
-	if s.has("paint"): paint(s.paint, s.get("paint_k", 0.0), s.get("sec_k", 0.0))
+	if look: Look.mount(self, look)
+	if s.has("paint") and not look: paint(s.paint, s.get("paint_k", 0.0), s.get("sec_k", 0.0))
 	return self
 
 
@@ -60,18 +62,26 @@ func set_all(n: String, v: Variant) -> void:
 	for m in mats: m.set_shader_parameter(n, v)
 
 
-func _mat(kind: String, n: String) -> ShaderMaterial:
+## 依新的自訂資料重新上色，不必重組機體
+func relook(l: Dictionary) -> void:
+	look = l
+	for x: Array in _lk: Look.tint(x[0], x[1], x[2], l, x[3], x[4])
+func _mat(kind: String, n: String, reg := "gun", part := "") -> ShaderMaterial:
+	if look:
+		var own: bool = kind == "mech" and Look.db().spot.get(n, {}).values().any(func(q: Dictionary) -> bool: return q.p == part); var k := kind + n + reg + (part if own else "")
+		if not _k.has(k): var m := Gfx.new_mat(kind, n); _k[k] = m; mats.append(m); _lk.append([m, kind + "/" + n, reg, n if own else "", part]); Look.tint(m, kind + "/" + n, reg, look, n if own else "", part)
+		return _k[k]
 	if not _k.has(kind + n): _k[kind + n] = Gfx.new_mat(kind, n); mats.append(_k[kind + n])
 	return _k[kind + n]
 func _part(b: String, n: String, to: Node3D) -> MeshInstance3D:
 	var d := Gfx.meshes("mech", b)
 	if not d.has(n): return null
-	var m := MeshInstance3D.new(); m.mesh = d[n].mesh; m.material_override = _mat("mech", b); to.add_child(m); return m
+	var m := MeshInstance3D.new(); m.mesh = d[n].mesh; m.material_override = _mat("mech", b, Look.region(n), n); to.add_child(m); return m
 func _prop(n: String, to: Node3D) -> Node3D:
 	var m: MeshInstance3D
 	if n in ["katana", "greatsword", "tachi"]: m = _part({"katana": "samurai", "greatsword": "titan", "tachi": "shogun"}[n], "w_" + n, to); m.material_override = _steel(m.material_override, n)
 	else:
-		m = Gfx.prop(n, "body", _mat("prop", n)); to.add_child(m)
+		m = Gfx.prop(n, "body", _mat("prop", n, "head" if n == "head_seraph" else "core" if n in Look.BODYGUN else "gun")); to.add_child(m)
 		if n in SIZE: m.scale = Vector3.ONE * SIZE[n]
 		if n in DIM: m.material_override.set_shader_parameter("bright", DIM[n])
 	return m
@@ -79,6 +89,7 @@ func _prop(n: String, to: Node3D) -> Node3D:
 
 ## 刀劍取自機體模型，改成鋼色避免與機身撞色
 func _steel(m: ShaderMaterial, n: String) -> ShaderMaterial:
+	if look and not Look.paint(look, "gun").get("off", false): return m
 	var w: ShaderMaterial = m.duplicate(); w.set_shader_parameter("pri", Color(.5, .52, .55)); w.set_shader_parameter("paint_k", 1.0); _k["w" + n] = w; mats.append(w); return w
 
 
@@ -229,6 +240,7 @@ func update(dt: float, p := pose) -> void:
 		if stg > .01: T = T.lerp(S + Vector3(x * .1 * R, -.93 * R, .2 * R), stg * .8)
 		var r := ik(S, T, g.a, g.b, pole); g.s.quaternion = r[0]; g.e.quaternion = (r[0] as Quaternion).inverse() * r[1]
 		if wp: wp.position = S + (r[0] as Quaternion) * (g.a as Vector3) + (r[1] as Quaternion) * (g.b as Vector3); wp.quaternion = q
+	for wh: Node3D in whips: wh.rotation.x = lerpf(wh.rotation.x, clampf(-.14 - _x.x * 1.6 + _xv.x * .1, -.8, .5) + sin(_t * 9) * .02 * walk, 1 - exp(-8 * dt)); wh.rotation.z = lerpf(wh.rotation.z, clampf(_x.z * 1.4, -.4, .4), 1 - exp(-8 * dt))
 	# 噴焰
 	var jt := maxf(p.boost, clampf(p.vy / 20.0, 0, 1) * air) + air * .25
 	for m in jets:

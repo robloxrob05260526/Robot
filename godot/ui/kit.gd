@@ -96,10 +96,15 @@ class Bar extends Control:
 
 
 ## 可放任意內容的按鈕；在捲動區內拖曳不會誤觸
+## 按鈕裡的面板與文字不攔截點擊，整張卡片（包含上面畫的「出擊」）都按得到
+static func through(n: Node) -> void:
+	if n is Control and not n is BaseButton: n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if n is BaseButton: return
+	for c in n.get_children(): through(c)
 class Tap extends Button:
 	var box_: MarginContainer; var snd := "click"
 	func _init(c: Control, kind := "", l := 18.0, t := 10.0) -> void:
-		box_ = K.pad(c, l, t); add_child(box_); K.full(box_); mouse_filter = Control.MOUSE_FILTER_PASS; focus_mode = Control.FOCUS_NONE; K.skin(self, kind); box_.minimum_size_changed.connect(_fit); _fit(); pressed.connect(func() -> void: Au.play(snd))
+		box_ = K.pad(c, l, t); add_child(box_); K.through(box_); K.full(box_); mouse_filter = Control.MOUSE_FILTER_PASS; focus_mode = Control.FOCUS_NONE; K.skin(self, kind); box_.minimum_size_changed.connect(_fit); _fit(); pressed.connect(func() -> void: Au.play(snd))
 	func _fit() -> void: custom_minimum_size = box_.get_combined_minimum_size().max(Vector2(44, 44))
 	func _notification(w: int) -> void:
 		if w == NOTIFICATION_ENTER_TREE: _fit.call_deferred()

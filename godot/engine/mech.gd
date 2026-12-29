@@ -71,7 +71,8 @@ func tick(dt: float) -> void:
 		energy = minf(st.enCap, energy + st.enRegen * (1.0 if grounded else .6 if player else .4) * dt)
 		if energy > st.enCap * .35: dry = false
 	# 水平移動
-	var len := Vector2(c.x, c.z).length(); var dx: float = c.x / len if len > .05 else 0.0; var dz: float = c.z / len if len > .05 else 0.0; var want: float = 0.0 if down else minf(1, len) * (st.boost if c.boost or not grounded else st.speed) * sp_mul() * (1.24 if player and (c.boost or not grounded) else 1.0) * (.55 if guard_on else 1.0) * (.55 if right and right.chg > 0 else 1.0)
+	var fast: bool = c.boost or (not grounded and (c.jump or not player))  # 步行走下高台時不會突然加速
+	var len := Vector2(c.x, c.z).length(); var dx: float = c.x / len if len > .05 else 0.0; var dz: float = c.z / len if len > .05 else 0.0; var want: float = 0.0 if down else minf(1, len) * (st.boost if fast else st.speed) * sp_mul() * (1.24 if player and fast else 1.0) * (.55 if guard_on else 1.0) * (.55 if right and right.chg > 0 else 1.0)
 	dash_cd -= dt
 	if c.dash and not down and dash_cd <= 0 and not dry and use(st.dashEn * mods.dashCost):
 		dash_d = Vector3(dx, 0, dz) if len > .05 else forward() if player else -forward()

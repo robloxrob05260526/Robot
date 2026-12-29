@@ -31,6 +31,17 @@ Android 與 Windows 用 `--export-release android <apk>`、`--export-release win
 
 特效圖集由 `pipeline/fx_atlas.py` 產生；`fx_*` 貼圖是預乘透明，匯入時不可開啟 `fix_alpha_border`，否則煙塵會有亮邊。
 
+## 線上對戰
+
+`engine/net.gd`（連線）、`engine/duel.gd`（對戰規則）、`engine/puppet.gd`（對手的機體）、`ui/versus.gd`（房間大廳）。每個封包都帶完整的最新狀態與對方還沒確認的事件，所以掉包、亂序或只留最新一筆的通道都能用。
+
+| 平台 | 連線方式 |
+| --- | --- |
+| 網頁 | claude.ai Artifact 的 `room`，發布時要宣告 `room: {}`；雙方都要登入並有權限開啟頁面 |
+| Android、Windows | 同一個 Wi-Fi 直接連線；跨網路要先部署 `relay/` |
+
+測試要開兩個行程：`godot --headless --path . res://tests/duel.tscn -- host` 與 `… -- join`（可加 `lag=.05 drop=.05`）；完整大廳流程用 `res://tests/lobby.tscn -- host -` 與 `… -- join -`。
+
 操控測試（真實鍵鼠事件）：`godot --path . --fixed-fps 60 res://tests/drive.tscn`
 
 素材來源與作者見 `CREDITS.md`。

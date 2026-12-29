@@ -63,6 +63,20 @@ window.sfPush = (at, save) => { pend = { at, save }; clearTimeout(timer); timer 
     await sleep(3000); doc = d; if (pend && !(v && v.at > pend.at)) push();
   } catch (e) { console.warn('cloud', e); }
 })();
+// 線上對戰：借用頁面的即時房間傳資料。每人只公布「最新一包」，掉包由遊戲裡的 Net 補送
+window.sfNet = (() => {
+  let room = null, st = 'wait', now = null, err = '', turn = 0, off = []; const box = new Map();
+  (async () => { try { room = await window.claude?.use?.('room'); } catch {} st = room ? 'yes' : 'no'; if (room) room.onConnection(() => {}, () => { st = 'no'; }); })();
+  const hear = (l) => { for (const p of l) if (!p.sameTab && p.kind !== 'agent' && p.presence?.d) box.set(p.peer, p.presence.d); };
+  const leave = () => { turn++; for (const f of off) f(); off = []; box.clear(); const r = now; now = null; if (!r) return; /* 只留最新狀態，馬上清空會蓋掉剛送出的道別 */ setTimeout(() => { if (now === r) return; r.presence({ d: null }).catch(() => {}); if (r !== room) r.leave().catch(() => {}); }, 500); };
+  const join = async (code) => {
+    leave(); err = ''; const me = turn; let r;
+    try { r = await room.join('sf-' + code.toLowerCase()); } catch (e) { if (e?.code === 'not_permitted') r = room; else { if (me === turn) err = '目前連不上對戰房間，請稍後再試'; return; } }
+    if (me !== turn) { if (r !== room) r.leave().catch(() => {}); return; }
+    now = r; off.push(r.onPeers((c) => { hear(c.joined); hear(c.updated); }, () => { err = '對戰房間的連線中斷了'; }));
+  };
+  return { ready: () => st, join, leave, send: (s) => { now?.presence({ d: JSON.parse(s) }).catch(() => {}); }, poll: () => { const m = [...box.values()]; box.clear(); return JSON.stringify({ err, m }); } };
+})();
 addEventListener('visibilitychange', () => { if (document.hidden) push(); });
 
 (async () => {

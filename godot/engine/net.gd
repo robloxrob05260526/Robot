@@ -5,11 +5,11 @@ class_name Net extends Node
 signal joined(info: Dictionary)
 signal got(kind: String, data: Variant)
 signal closed(why: String)
-const PROTO := 1; const PORT := 24817; const ABC := "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; const RATE := .034; const LOST := 9.0; const PART := 700
+const PROTO := 1; const PORT := 24817; const ABC := "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; const RATE := .034; const PART := 700
 static var cur: Net
 
 var port := PORT; var mode := ""; var code := ""; var host := false; var info := {}; var peer := {}; var on := false; var state := []; var inbox := []; var in_t := 0.0; var rtt := 0.0; var alt: Array[String] = []; var ended := false; var lag := 0.0; var drop := 0.0  # lag、drop 供測試模擬延遲（秒）與掉包率
-var _id := ""; var _pid := ""; var _n := 0; var _pn := -1; var _out := []; var _oid := 0; var _ack := 0; var _part := ""; var _send := 0.0; var _seen := 0.0; var _t := 0.0; var _pt := 0; var _pat := 0; var _udp: PacketPeerUDP; var _ws: WebSocketPeer; var _held := []; var _to := false; var _bye := false
+var _id := ""; var _pid := ""; var _n := 0; var _pn := -1; var _out := []; var _oid := 0; var _ack := 0; var _part := ""; var _send := 0.0; var _seen := 0.0; var _t := 0.0; var _pt := 0; var _pat := 0; var _udp: PacketPeerUDP; var _ws: WebSocketPeer; var _held := []; var _to := false; var _bye := false; var patience := 9.0  # 多久沒收到對方就算斷線；載入戰場時會放寬
 var sink := Callable(); var _early := []  # 大廳事件（l_ 開頭）走 got；戰鬥事件交給 sink，還沒進場前先留著
 
 
@@ -119,7 +119,7 @@ func _process(dt: float) -> void:
 	_t += dt; _send -= dt; _recv()
 	if ended: return
 	if _send <= 0: _send = maxf(_send + RATE, 0) if on else .25; _flush()
-	if on and _t - _seen > LOST: _fail("對手的連線中斷了")
+	if on and _t - _seen > patience: _fail("對手的連線中斷了")
 	elif not on and not host and _t > 14: _fail("找不到這個房間，請確認房間碼" + ("，並確定兩台裝置在同一個 Wi-Fi" if mode == "lan" else ""))
 	if _held.size():  # 測試用的模擬延遲
 		var now := Time.get_ticks_msec()

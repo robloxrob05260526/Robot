@@ -83,7 +83,7 @@ static func _run(A: Dictionary, u: Unit, B: Battle, dt: float) -> void:
 			A.dir = (A.dir as Vector3).lerp((tc - mz).normalized(), 1 - exp(-(1.15 + k * .25) * dt)).normalized()
 			if u is Mech: u.aim = mz + A.dir * 80
 			var e: Vector3 = mz + A.dir * B.arena.ray(mz, A.dir, 320); B.fx.beam(mz, e, Color(1, .6, .3), w * .8, .09); B.fx.sparks(e, 3, Color(1, .7, .4), 30); B.shake(.12, u.position); A.acc += dt
-			if randf() < dt * 14 and e.y < 1: B.fx.scorch(e.x, e.z, 3); B.fx.explode(e, .5)
+			if randf() < dt * 14 and e.y - B.arena.hy(e.x, e.z) < 1: B.fx.scorch(e.x, e.z, 3); B.fx.explode(e, .5)
 			if A.acc > .1: A.acc = 0.0; B.beam_hit(u, mz, e, w, 210 * u.dmg, 34, "eng")
 		"stomp":
 			if tt < .9:
@@ -91,12 +91,12 @@ static func _run(A: Dictionary, u: Unit, B: Battle, dt: float) -> void:
 				return
 			var q := int((tt - .9) / .5)
 			if q < 1 + k and A.w.size() <= q:
-				A.w.append([u.r, false]); Au.play("slam", u.position); B.shake(1, u.position); B.fx.wave(Vector3(u.position.x, 0, u.position.z), 85, 1.35); B.fx.dust(u.position, 26, 4, 34)
+				A.w.append([u.r, false]); Au.play("slam", u.position); B.shake(1, u.position); B.fx.wave(Vector3(u.position.x, B.fx.gnd(u.position.x, u.position.z), u.position.z), 85, 1.35); B.fx.dust(u.position, 26, 4, 34)
 				if u is Mech: u.rig.land(1.5)
 			for w: Array in A.w:
 				w[0] += 60 * dt
 				for f: Unit in B.foes(u.team):
-					if not w[1] and absf(Vector2(f.position.x - u.position.x, f.position.z - u.position.z).length() - w[0]) < 3.4 and f.position.y < 2.4:
+					if not w[1] and absf(Vector2(f.position.x - u.position.x, f.position.z - u.position.z).length() - w[0]) < 3.4 and f.position.y - B.arena.hy(f.position.x, f.position.z) < 2.4:
 						if f == B.player: w[1] = true
 						if not f.solid: f.vel.y = 16
 						B.damage(f, 760 * u.dmg, 160, "exp", u, f.center(), false, true)
@@ -104,7 +104,7 @@ static func _run(A: Dictionary, u: Unit, B: Battle, dt: float) -> void:
 			var cnt := 7 + k * 3
 			while A.n < cnt and tt > A.n * .16: var near: bool = A.n % 3 == 0; var r := 3.0 if near else 24.0; var x: float = t.position.x + (t.vel.x * .55 if near else 0.0) + randf_range(-r, r); var z: float = t.position.z + (t.vel.z * .55 if near else 0.0) + randf_range(-r, r); A.w.append([x, z, tt + 1.15]); B.fx.telegraph(x, z, 8.5, 1.15); A.n += 1
 			for i in range(A.w.size() - 1, -1, -1):
-				if tt >= A.w[i][2]: var p := Vector3(A.w[i][0], 1, A.w[i][1]); A.w.remove_at(i); B.fx.beam(p + Vector3(0, 150, 0), p, Color(1, .5, .3), 2.4, .3); B.fx.explode(p, 1.25); Au.play("boom", p); B.blast(p, 9, 640 * u.dmg, 90, "eng", u, u.team)
+				if tt >= A.w[i][2]: var p := Vector3(A.w[i][0], B.arena.hy(A.w[i][0], A.w[i][1]) + 1, A.w[i][1]); A.w.remove_at(i); B.fx.beam(p + Vector3(0, 150, 0), p, Color(1, .5, .3), 2.4, .3); B.fx.explode(p, 1.25); Au.play("boom", p); B.blast(p, 9, 640 * u.dmg, 90, "eng", u, u.team)
 		"barrage":
 			while A.n < 14 + k * 6 and tt > .5 + A.n * .055:
 				var s := 1.0 if A.n % 2 else -1.0; var v := Vector3(cos(u.yaw) * s * randf_range(.4, 1), randf_range(1, 1.7), -sin(u.yaw) * s * randf_range(.4, 1)).normalized(); B.missile(u, u.center() + Vector3(0, u.h * .35, 0) + v * 2, v * 52, 230 * u.dmg, 22, t, 72, 1.5 + k * .25, 5.5, .35); A.n += 1

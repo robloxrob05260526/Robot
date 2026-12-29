@@ -42,11 +42,12 @@ static func make(rule: Dictionary) -> Dictionary:
 func setup(c: Dictionary) -> Battle:
 	net = Net.cur; seat = 0 if net.host else 1; need = c.need; super.setup(c); cfg2 = c.duplicate(); cfg2.merge(build(net.peer.get("sv"), net.peer.get("spec"), c.fair), true); sk2 = SkillRunner.new(); sk2.B = self; add_child(sk2); net.closed.connect(_lost); Au.music(arena.look.music); player.queue_free(); units.clear(); _spawn(); state = "wait"; net.drain.call_deferred(_got); return self
 func _exit_tree() -> void:
+	super()
 	if is_instance_valid(net): net.state = []; net.sink = Callable()
 func _spot(s: int) -> Vector3:
 	for r in range(56, 110, 4):
-		for a in [0.0, .12, -.12, .24, -.24, .36, -.36]: var g: float = a + s * PI; var p := Vector3(sin(g), 0, cos(g)) * r; if arena._free(p.x, p.z, 6): return p
-	return Vector3(0, 0, 60 if s == 0 else -60)
+		for a in [0.0, .12, -.12, .24, -.24, .36, -.36]: var g: float = a + s * PI; var p := Vector3(sin(g), 0, cos(g)) * r; if arena._free(p.x, p.z, 6): return Vector3(p.x, arena.hy(p.x, p.z), p.z)
+	return Vector3(0, arena.hy(0, 60 if s == 0 else -60), 60 if s == 0 else -60)
 func _spawn() -> void:
 	for u in units: u.queue_free()
 	units.clear(); shots.clear(); lock = null; ult_t = null; freeze = 0.0; frozen = 0.0; _hits = []; _cnt = [0, 0, 0, 0, 0]; _was = {}
@@ -55,12 +56,12 @@ func _spawn() -> void:
 			if a.has("stop"): a.stop.call()
 		r.acts.clear()
 	var f: Dictionary = cfg.frame.duplicate(true); me = Mech.new().setup(self, 0, cfg.spec, f, f.right, f.left, f.shoulder); me.player = true; me.uname = nick(); player = me; me.position = _spot(seat); me.yaw = atan2(-me.position.x, -me.position.z); me.set_meta("cnt", _cnt); add_unit(me); speed0 = me.mods.speed
-	var g: Dictionary = cfg2.frame.duplicate(true); foe = Puppet.new(); foe.setup(self, 1, cfg2.spec, g, g.right, g.left, g.shoulder); foe.ace = true; foe.uname = clean(str(net.peer.get("name", ""))); foe.position = _spot(1 - seat); foe.net_pos = foe.position; foe.yaw = atan2(-foe.position.x, -foe.position.z); foe.view = foe.yaw; foe.ctl.face = foe.yaw; foe.target = me; add_unit(foe)
+	var g: Dictionary = cfg2.frame.duplicate(true); foe = Puppet.new(); foe.setup(self, 1, cfg2.spec, g, g.right, g.left, g.shoulder); foe.ace = true; foe.breakable = false; foe.uname = clean(str(net.peer.get("name", ""))); foe.position = _spot(1 - seat); foe.net_pos = foe.position; foe.yaw = atan2(-foe.position.x, -foe.position.z); foe.view = foe.yaw; foe.ctl.face = foe.yaw; foe.target = me; add_unit(foe)
 	cy = me.yaw; cp = -.05; me.ctl.face = cy; aim = foe.center(); me.aim = aim; cam_pos = me.position + Vector3(0, 9, 0); _pv = Vector3.ZERO; _fpon = false
 	for s: Variant in skills:
 		if s: s.cd = 0.0
 func _begin(n: int) -> void:
-	rnd = n; clock = LIMIT; over_t = 0.0; brk = 0.0; _spawn(); t = 0.0; state = "intro"; net.inbox = []; banner.emit("第 %d 局" % n, "%s　對　%s" % [me.uname, foe.uname], "goal"); Au.play("drum")
+	net.patience = 9.0; rnd = n; clock = LIMIT; over_t = 0.0; brk = 0.0; _spawn(); t = 0.0; state = "intro"; net.inbox = []; banner.emit("第 %d 局" % n, "%s　對　%s" % [me.uname, foe.uname], "goal"); Au.play("drum")
 
 
 # ── 事件 ──
@@ -133,7 +134,9 @@ func damage(e: Unit, raw: float, imp: float, type: String, from: Unit, at: Vecto
 	if crit: dm *= me.mods.critDmg
 	_push(dm, imp * .8, TYPES.find(type), at, (1 if mel else 0) | (2 if big else 0))
 	var est: float = dm * 100 / (100 + foe.def[type]) * foe.mods.taken * (.25 if foe.ward > 0 else 1.0) * (.2 if foe.guard_on else 1.0) * (1.25 if foe.stag_t > 0 else 1.0)
-	foe.flash = minf(.9, foe.flash + (.6 if big else .22)); fx.hit(at, Color(.62, .82, 1) if type == "eng" else Color(1, .75, .44), 1.9 if big else .8); foe.on_hit(me.position, .55 if big else .1); Au.play("shield" if foe.guard_on or foe.ward > 0 else "clang" if mel else "hit", at)
+	foe.flash = minf(.9, foe.flash + (.6 if big else .22)); fx.hit(at, Color(.62, .82, 1) if type == "eng" else Color(1, .75, .44), 1.9 if big else 1.05, (at - me.center()).normalized()); foe.jit = minf(1.1, foe.jit + (.9 if big else .3)); foe.on_hit(me.position, .55 if big else .1)
+	if (big or crit) and not mel and t - _stop_at > .3: _stop_at = t; stop = maxf(stop, .04); fov_kick -= 1.5
+	Au.play("shield" if foe.guard_on or foe.ward > 0 else "clang" if mel else "hit", at)
 	_credit(est, at, Color(1, .81, .25) if crit else Color(1, .6, .29) if foe.stag_t > 0 else Color.WHITE, big or crit)
 func _push(dm: float, imp: float, ty: int, at: Vector3, f: int) -> void:
 	for h: Array in _hits:

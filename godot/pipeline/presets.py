@@ -1,7 +1,7 @@
 """產生 export_presets.cfg：base（網頁第一包）、more（第二包）、android、windows（整包）。用法：presets.py <專案資料夾> [debug.keystore]"""
 import glob, os, sys
 D = sys.argv[1]; KS = sys.argv[2] if len(sys.argv) > 2 else ""
-MORE = [f"assets/mech/{m}*" for m in "walker kaino samurai alien sniper heavy missiler elite shogun titanx sentinel".split()] + [f"assets/prop/{p}*" for p in "rock1 rock2 rock3 cliff1 cliff2 butte tank. tank_".split()] + [f"assets/tex/{t}*" for t in "sand rock snow".split()] + ["assets/sky/desert*", "assets/sky/snow*", "assets/music/battle2*", "assets/music/orbit*"]
+MORE = [f"assets/mech/{m}*" for m in "walker kaino samurai alien sniper heavy missiler elite shogun titanx sentinel".split()] + [f"assets/prop/{p}*" for p in "rock1 rock2 rock3 cliff1 cliff2 butte tank. tank_ tree log1 log2 shrub sorrel boulders face moon1 moon2".split()] + [f"assets/tex/{t}*" for t in "sand rock snow".split()] + ["assets/sky/desert*", "assets/sky/snow*", "assets/music/battle2*", "assets/music/orbit*"]
 SKIP = ["tests/*", "pipeline/*", "web/*", "build/*", "*.md"]
 files = sorted({os.path.relpath(f, D) for p in MORE for f in glob.glob(f"{D}/{p}") if not f.endswith(".import")})
 def preset(i, name, plat, filt, exc, extra="", opt="", inc="data/*,assets/mech/mechs.json,assets/prop/props.json"):
@@ -26,8 +26,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=2
-version/name="2.1.0"
+version/code=3
+version/name="2.2.0"
 package/unique_name="com.steelfirmament.zero"
 package/name="鋼穹：零號協議"
 package/signed=true

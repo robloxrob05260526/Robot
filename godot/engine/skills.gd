@@ -18,6 +18,13 @@ func tick(dt: float) -> void:
 		else: f.fn.call(k)
 
 
+func warm(st: Node3D) -> void:
+	var i := 0
+	for n in ["dome", "crack"]:
+		var m := MeshInstance3D.new(); m.mesh = _sphere(); m.material_override = _mat(n); st.add_child(m); m.position = Vector3(i * 2, 0, -20); i += 1
+	for n in ["drone", "vtol", "pod", "funnel"]: var m := Gfx.prop(n); st.add_child(m); m.position = Vector3(i * 3 - 8, 5, -40); i += 1
+
+
 # ── 共用零件 ──
 func _mat(n: String) -> ShaderMaterial:
 	if not _sh.has(n): _sh[n] = load("res://shaders/%s.gdshader" % n)
@@ -29,7 +36,7 @@ func _fade(m: Node3D, life: float, fn: Callable) -> void: _fades.append({"m": m,
 func dome(p: Vector3, r: float, life := .5, bend := .09) -> void:
 	var mt := _mat("dome"); var m := _mesh(_sphere(), mt, p); _fade(m, life, func(k: float) -> void: m.scale = Vector3.ONE * maxf(.1, r * (1 - pow(1 - k, 2.2))); mt.set_shader_parameter("bend", bend * (1 - k)); mt.set_shader_parameter("edge", .2 * (1 - k)))
 func crack(x: float, z: float, r: float, life := 7.0) -> void:
-	var mt := _mat("crack"); mt.set_shader_parameter("seed", randf() * 50); var pl := PlaneMesh.new(); pl.size = Vector2(2, 2); var m := _mesh(pl, mt, Vector3(x, .14, z)); m.scale = Vector3.ONE * r; _fade(m, life, func(k: float) -> void: mt.set_shader_parameter("heat", exp(-k * life * 1.1) * 1.4); mt.set_shader_parameter("fade", smoothstep(1.0, .7, k)))
+	var mt := _mat("crack"); mt.set_shader_parameter("seed", randf() * 50); B.fx._rel(mt); var m := _mesh(Fx._plane(), mt, Vector3(x, .14, z)); m.extra_cull_margin = 30; m.scale = Vector3.ONE * r; _fade(m, life, func(k: float) -> void: mt.set_shader_parameter("heat", exp(-k * life * 1.1) * 1.4); mt.set_shader_parameter("fade", smoothstep(1.0, .7, k)))
 func bolt(a: Vector3, b: Vector3, w := .22, life := .16, jag := .14) -> void:
 	var L := a.distance_to(b); var n := clampi(int(L / 24), 1, 4); var q := a; var c := Color(.62, .8, 1); var W := clampf(L * .13, .5, 7) * (.6 + w * 1.6)
 	for i in n:
@@ -49,8 +56,9 @@ func pick(rng := 160.0) -> Unit:
 		var d := e.position.distance_to(B.player.position); var a := absf(wrapf(atan2(e.position.x - B.player.position.x, e.position.z - B.player.position.z) - B.cy, -PI, PI))
 		if d < rng and d + a * 60 < bs: bs = d + a * 60; b = e
 	return b
+func _gp(q: Vector3) -> Vector3: return Vector3(q.x, B.arena.hy(q.x, q.z), q.z)
 func ground(rng := 160.0, fall := 55.0) -> Array:
-	var u := pick(rng); var p := u.position if u else B.player.position + Vector3(sin(B.cy), 0, cos(B.cy)) * fall; p.y = 0
+	var u := pick(rng); var p := u.position if u else B.player.position + Vector3(sin(B.cy), 0, cos(B.cy)) * fall; p.y = B.arena.hy(p.x, p.z)
 	if u: p.y = B.arena.floor_at(u.position.x, u.position.z, u.position.y)
 	return [u, p]
 
@@ -66,7 +74,7 @@ func cast(id: String, lv: int) -> String:
 			a.tick = func(_dt: float, t: float) -> void:
 				while s.n < 18 and t > s.n * .042: var i: int = s.n; var q := p.muzzle("shoulder", i); var sd := 1.0 if i % 2 else -1.0; var f := p.forward(); var v := (Vector3(f.z * sd, 0, -f.x * sd) * randf_range(.3, 1.1) + Vector3.UP * randf_range(.9, 1.5) + f * .25).normalized(); B.missile(p, q, v * randf_range(46, 64), U / 18, 34, l[i % mini(6, l.size())], 120, 5.2, 6, .22 + randf() * .12); fx.muzzle(q, v, HOT, 1.5); fx.smoke(q - v, -v * 14, 1.5, 5, .9, Color(.85, .84, .82), .4); Au.play("missile", q); B.recoil(.35); s.n += 1
 		"napalm":
-			var g: Array = ground(70, 34); var c: Vector3 = p.position + F * clampf(p.position.distance_to(g[1]), 22, 60); c.y = 0; var sd := Vector3(F.z, 0, -F.x); a.dur = 5.8; Au.play("missile"); Au.play("bassboom"); var pts := []
+			var g: Array = ground(70, 34); var c: Vector3 = p.position + F * clampf(p.position.distance_to(g[1]), 22, 60); c.y = B.arena.hy(c.x, c.z); var sd := Vector3(F.z, 0, -F.x); a.dur = 5.8; Au.play("missile"); Au.play("bassboom"); var pts := []
 			for i in 13: pts.append(c + sd * (i - 6) * 4.8 + F * sin(i * 1.9) * 1.6)
 			a.tick = func(dt: float, t: float) -> void:
 				while s.n < 13 and t > absf(s.n - 6) * .0 + s.n * .035: var q: Vector3 = pts[[6, 5, 7, 4, 8, 3, 9, 2, 10, 1, 11, 0, 12][s.n]]; fx.explode(q + Vector3(0, 1.5, 0), .9); fx.scorch(q.x, q.z, 6); Au.play("boom", q, .7); s.n += 1
@@ -85,7 +93,7 @@ func cast(id: String, lv: int) -> String:
 		"quake":
 			a.dur = 1.5; p.hold = 1.0; p.inv = 1.2; Au.play("dash"); p.vel = F * 14 + Vector3.UP * 34; p.position.y += .5; fx.dust(p.position, 14, 1.6, 18); fx.telegraph(p.position.x + F.x * 8, p.position.z + F.z * 8, 26, .55); p.over = {"stage": 2, "t": .15}
 			a.seq = [[.36, func() -> void: p.vel = F * 10 + Vector3.DOWN * 90], [.56, func() -> void:
-				p.over = {"stage": 2, "t": .7}; var q := p.position + F * 5; q.y = 0; crack(q.x, q.z, 27); fx.wave(q, 46, .8); fx.dust(q, 22, 3, 40); rocks(q, 26, 36); big_boom(q + F * 12 + Vector3(0, 1, 0), 1.35); Au.play("slam"); B.shake(1); B.stop = .08
+				p.over = {"stage": 2, "t": .7}; var q := p.position + F * 5; q.y = B.arena.hy(q.x, q.z); crack(q.x, q.z, 27); fx.wave(q, 46, .8); fx.dust(q, 22, 3, 40); rocks(q, 26, 36); big_boom(q + F * 12 + Vector3(0, 1, 0), 1.35); Au.play("slam"); B.shake(1); B.stop = .08
 				for i in 10: var an := i * TAU / 10; fx.dirt(q + Vector3(cos(an), 0, sin(an)) * 13, 2.2)
 				for e: Unit in near(q, 27):
 					hurt.call(e, 1, 260)
@@ -170,7 +178,7 @@ func cast(id: String, lv: int) -> String:
 			for i in 3: var j := Gfx.prop("vtol"); add_child(j); j.position = Vector3(0, -500, 0); jets.append(j)
 			for i in range(-2, 3): fx.telegraph(q[0].x + d.x * i * 13, q[0].z + d.z * i * 13, 9, 1.6)
 			a.tick = func(dt: float, t: float) -> void:
-				if t < 1.25 and is_instance_valid(g[0]) and g[0].alive: q[0] = Vector3(g[0].position.x, 0, g[0].position.z)
+				if t < 1.25 and is_instance_valid(g[0]) and g[0].alive: q[0] = _gp(g[0].position)
 				if s.n == 0 and t > 1.0: s.n = 1; Au.play("thunder"); Au.play("dash", null, 1.6, .5); B.shake(.5)
 				for i in 3:
 					var x := (t - 1.35) * 190 - (18.0 if i else 0.0); var side := (float(i) - 1.5) * 34 if i else 0.0; var j: Node3D = jets[i]; var up := pow(maxf(0, t - 1.9), 2) * 22; j.position = q[0] + d * x + sd * side + Vector3(0, 42 + i * 2 + up, 0); j.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -minf(.5, maxf(0, t - 1.9) * .5)) * Basis(Vector3.BACK, [0.0, .16, -.16][i])
@@ -214,14 +222,14 @@ func cast(id: String, lv: int) -> String:
 						s.acc = 0.0
 						for e: Unit in near(c, 17): hurt.call(e, .4 / 15, 26, "eng")
 				elif s.n == 0:
-					s.n = 1; big_boom(c, 2.8); dome(c, 60, .8, .2); fx.wave(Vector3(c.x, 0, c.z), 60, .9); fx.dust(Vector3(c.x, 0, c.z), 30, 3, 44); B.white = .4; B.shake(1); Au.play("bassboom")
+					s.n = 1; big_boom(c, 2.8); dome(c, 60, .8, .2); fx.wave(_gp(c), 60, .9); fx.dust(_gp(c), 30, 3, 44); B.white = .4; B.shake(1); Au.play("bassboom")
 					for e: Unit in near(c, 26): hurt.call(e, .6, 260, "eng")
 			a.stop = func() -> void: m.queue_free(); disk.queue_free()
 		"orbital":
 			var g: Array = ground(200, 60); var c := [g[1]]; a.dur = 4.8; Au.play("radio"); Au.play("charge", null, 1.2, .5); fx.telegraph(c[0].x, c[0].z, 15, 1.7)
 			a.tick = func(dt: float, t: float) -> void:
-				if is_instance_valid(g[0]) and g[0].alive: var q := Vector3(g[0].position.x, 0, g[0].position.z) - (c[0] as Vector3); c[0] += q if t < 1.4 else q.limit_length(17 * dt)
-				var p0: Vector3 = c[0]; p0.y = 0
+				if is_instance_valid(g[0]) and g[0].alive: var q := _gp(g[0].position) - (c[0] as Vector3); c[0] += q if t < 1.4 else q.limit_length(17 * dt)
+				var p0: Vector3 = c[0]; p0.y = B.arena.hy(p0.x, p0.z)
 				if t < 1.7:
 					for i in 6: var an := i * TAU / 6 + t * 1.8; var r := 24 * (1 - smoothstep(.2, 1.65, t)); var q := p0 + Vector3(cos(an) * r, 0, sin(an) * r); fx.beam(q + Vector3(0, 260, 0), q, Color(1, .3, .2), .16 + t * .12, .035); fx.p(q, Vector3.ZERO, 2.5, 1, .05, Color(1, .5, .3) * 4, Fx.FLARE)
 					return
@@ -237,7 +245,7 @@ func cast(id: String, lv: int) -> String:
 		"nuke":
 			var g: Array = ground(200, 90); var c := [g[1]]; a.dur = 7.0; Au.play("siren"); Au.play("missile", null, 1.4, .6); fx.telegraph(c[0].x, c[0].z, 55, 2.3); var ms := MeshInstance3D.new(); var cy_ := CapsuleMesh.new(); cy_.radius = .9; cy_.height = 7; ms.mesh = cy_; ms.rotation.x = PI / 2; var wm := StandardMaterial3D.new(); wm.albedo_color = Color(.55, .56, .55); wm.roughness = .5; ms.material_override = wm; var hd := Node3D.new(); add_child(hd); hd.add_child(ms); var from := p.center() + Vector3(0, 5, 0)
 			a.tick = func(dt: float, t: float) -> void:
-				if t < 1.4 and is_instance_valid(g[0]) and g[0].alive: c[0] = Vector3(g[0].position.x, 0, g[0].position.z)
+				if t < 1.4 and is_instance_valid(g[0]) and g[0].alive: c[0] = _gp(g[0].position)
 				var p0: Vector3 = c[0]
 				if t < 2.3:
 					var k := t / 2.3; var ap := (from + p0) / 2 + Vector3(0, 230, 0); var q := from.lerp(ap, k).lerp(ap.lerp(p0, k), k); var k2 := minf(1, k + .01); var q2 := from.lerp(ap, k2).lerp(ap.lerp(p0, k2), k2); hd.position = q
@@ -259,7 +267,7 @@ func cast(id: String, lv: int) -> String:
 					for i in fx.n(dt * 40 + randf()): var an := randf() * TAU; var o := Vector3(cos(an), 0, sin(an)); fx.p(p0 + o * randf_range(4, 17) + Vector3(0, hh + randf_range(-3, 5), 0), o * 9 + Vector3(0, 7, 0), 16, 30, 2.6, Color(.36, .32, .3), Fx.BOOM if randf() < .35 and t < 4.4 else Fx.SMOKE, false, 0, .7, 0, .85)
 			a.stop = func() -> void: hd.queue_free()
 		"blades":
-			var g: Array = ground(170, 50); var c: Vector3 = g[1]; c.y = 0; a.dur = 4.2; Au.play("powerup"); Au.play("subdrop"); var sw := []; var ms: Mesh = Gfx.meshes("mech", "titan").w_greatsword.mesh; var mt := Gfx.new_mat("mech", "titan"); mt.set_shader_parameter("pri", Color(.62, .64, .68)); mt.set_shader_parameter("paint_k", 1.0)
+			var g: Array = ground(170, 50); var c: Vector3 = g[1]; c.y = B.arena.hy(c.x, c.z); a.dur = 4.2; Au.play("powerup"); Au.play("subdrop"); var sw := []; var ms: Mesh = Gfx.meshes("mech", "titan").w_greatsword.mesh; var mt := Gfx.new_mat("mech", "titan"); mt.set_shader_parameter("pri", Color(.62, .64, .68)); mt.set_shader_parameter("paint_k", 1.0)
 			for i in 17: var m := MeshInstance3D.new(); m.mesh = ms; m.material_override = mt; add_child(m); m.visible = false; var last := i == 16; var an := i * TAU * .382 * 2; var r := 0.0 if last else 4 + i * 1.15; sw.append({"m": m, "o": Vector3(cos(an) * r, 0, sin(an) * r), "t0": 2.35 if last else .55 + i * .085, "s": 4.6 if last else randf_range(1.5, 2.0), "hit": false, "last": last, "tilt": 0.0 if last else randf_range(.05, .3), "an": an})
 			a.tick = func(_dt: float, t: float) -> void:
 				if t < .6 and is_instance_valid(g[0]) and g[0].alive: c = Vector3(g[0].position.x, 0, g[0].position.z)

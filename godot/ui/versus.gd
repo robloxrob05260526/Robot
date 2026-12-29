@@ -106,7 +106,7 @@ func _got(k: String, d: Variant) -> void:
 		"l_start": if not net.host and d is Dictionary: _got("l_rule", d); _start()
 func _try() -> void:
 	if net.host and mine and theirs and not playing: rule.seed = randi() % 999 + 1; net.send("l_start", rule); _start()
-func _start() -> void: playing = true; _unready(); m.sortie.emit({"kind": "pvp", "rule": rule.duplicate()})
+func _start() -> void: playing = true; net.patience = 60.0; _unready(); m.sortie.emit({"kind": "pvp", "rule": rule.duplicate()})
 func _closed(why: String) -> void:
 	if playing: return  # 戰鬥會自己判定並結算
 	_drop(); m.toast(why, true); redraw()

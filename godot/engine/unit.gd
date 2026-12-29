@@ -27,4 +27,4 @@ func base_tick(dt: float) -> void:
 	flash = lerpf(flash, 0, 1 - exp(-14 * dt)); var b := clampf(.9 - hp / max_hp, 0, .75) if alive else 1.0; burn = lerpf(burn, b, 1 - exp(-3 * dt)); setp("flash", flash); setp("burn", burn); setp("rim", Color(1, .7, .2) * (.5 + .4 * sin(spawn_t * 30)) if stag_t > 0 and alive else Color.BLACK)
 	if alive and hp < max_hp * .35 and randf() < dt * 7: B.fx.smoke(center() + Fx.rnd(r * .5), Vector3(0, 5, 0), 1.6, 5, 1.2, Color(.13, .12, .12), .4)
 func die() -> void:
-	alive = false; var c := center(); B.fx.explode(c, 2.6 if boss else 1.3 * maxf(1, h / 9)); B.fx.wreck(c, 40 if boss else 13, 1.9 if boss else 1.0); Au.play("bigboom" if boss else "boom", position); B.shake(1.0 if boss else .35, position)
+	alive = false; var c := center(); B.fx.explode(c, 2.6 if boss else 1.3 * maxf(1, h / 9)); B.fx.wreck(c, 40 if boss else 13, 1.9 if boss else 1.0); Au.play("bigboom" if boss else "boom", position); B.shake(1.0 if boss else .35, position); B.fx.burn(Vector3(position.x, B.arena.floor_at(position.x, position.z, position.y) + .2, position.z), 3.0 if boss else 1.7, 9.0)

@@ -162,7 +162,7 @@ func _fly(dt: float) -> void:
 		cnt[kk] = j + 1
 		if kk == "missile":
 			m.set_instance_transform(j, Transform3D(Basis(Rig.arc(Vector3.UP, v)), p)); m.set_instance_color(j, Color(.72, .7, .66))
-			if s.t >= s.delay: fx.p(p - v.normalized() * 1.2, v * .3, 1.3, .3, .07, Color(1, .7, .35) * 4, Fx.GLOW)
+			if s.t >= s.delay: fx.p(p - v.normalized() * .8, -v.normalized(), 1.0, .8, .045, Color(1, .7, .38) * 5, Fx.MUZ, true, -2.6); fx.p(p - v.normalized() * 1.2, Vector3.ZERO, 2.0, 1.0, .05, Color(1, .6, .28) * 3, Fx.GLOW)
 		else: m.set_instance_transform(j, Transform3D(Basis(Rig.arc(Vector3.UP, v)) * Basis.from_scale(Vector3(s.w, s.len, s.w)), p)); m.set_instance_color(j, Fx.tone(s.col) * (3.4 if kk != "orb" else 2.6))
 	for k in cnt: fx.trace[k].visible_instance_count = cnt[k]
 func _boom(s: Dictionary, at: Vector3, hit: Unit) -> void: fx.explode(at, clampf(s.splash / 8.0, .55, 1.6)); Au.play("boom", at, .8 if s.splash > 7 else .5); in_skill = s.sk; blast(at, s.splash, s.dmg * .75, s.imp * .7, s.type, s.own if is_instance_valid(s.own) else null, s.team, hit); in_skill = false

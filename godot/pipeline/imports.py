@@ -6,7 +6,7 @@ for f in glob.glob(f"{R}/assets/mech/*.webp") + glob.glob(f"{R}/assets/prop/*.we
     b = os.path.basename(f)[:-5]; lim = 0; gpu = rel and "/ui/" not in f
     if "/mech/" in f: lim = 2048 if b[:-2] in HERO and b.endswith("_a") else 1024
     elif "/prop/" in f: lim = 512 if b.endswith("_o") else 1024
-    elif "/tex/" in f: lim = 2048 if b == "fx" else 1024
+    elif "/tex/" in f: lim = 2048 if b.startswith("fx_") else 1024
     if "/sky/" in f or "/ui/" in f: gpu = False
     n = b.endswith("_n")
     open(f + ".import", "w").write(f'''[remap]
@@ -25,6 +25,7 @@ compress/lossy_quality=0.86
 compress/uastc_level=0
 compress/rdo_quality_loss=6.0
 mipmaps/generate={'false' if '/sky/' in f or '/ui/' in f else 'true'}
-process/size_limit={lim if rel else 0 if '/sky/' in f or '/ui/' in f else 1024}
+process/size_limit={lim if rel or b.startswith("fx_") else 0 if '/sky/' in f or '/ui/' in f else 1024}
+process/fix_alpha_border={'false' if b.startswith('fx_') else 'true'}
 detect_3d/compress_to=0
 ''')

@@ -27,14 +27,16 @@ func _sphere() -> Mesh: var s := SphereMesh.new(); s.radius = 1; s.height = 2; s
 func _fade(m: Node3D, life: float, fn: Callable) -> void: _fades.append({"m": m, "t": 0.0, "life": life, "fn": fn})
 ## 折射爆震波
 func dome(p: Vector3, r: float, life := .5, bend := .09) -> void:
-	var mt := _mat("dome"); var m := _mesh(_sphere(), mt, p); _fade(m, life, func(k: float) -> void: m.scale = Vector3.ONE * maxf(.1, r * (1 - pow(1 - k, 2.2))); mt.set_shader_parameter("bend", bend * (1 - k)); mt.set_shader_parameter("edge", .5 * (1 - k)))
+	var mt := _mat("dome"); var m := _mesh(_sphere(), mt, p); _fade(m, life, func(k: float) -> void: m.scale = Vector3.ONE * maxf(.1, r * (1 - pow(1 - k, 2.2))); mt.set_shader_parameter("bend", bend * (1 - k)); mt.set_shader_parameter("edge", .2 * (1 - k)))
 func crack(x: float, z: float, r: float, life := 7.0) -> void:
 	var mt := _mat("crack"); mt.set_shader_parameter("seed", randf() * 50); var pl := PlaneMesh.new(); pl.size = Vector2(2, 2); var m := _mesh(pl, mt, Vector3(x, .14, z)); m.scale = Vector3.ONE * r; _fade(m, life, func(k: float) -> void: mt.set_shader_parameter("heat", exp(-k * life * 1.1) * 1.4); mt.set_shader_parameter("fade", smoothstep(1.0, .7, k)))
 func bolt(a: Vector3, b: Vector3, w := .22, life := .16, jag := .14) -> void:
-	var n := maxi(4, int(a.distance_to(b) / 3.6)); var q := a; var L := a.distance_to(b) / n
+	var L := a.distance_to(b); var n := clampi(int(L / 24), 1, 4); var q := a; var c := Color(.62, .8, 1); var W := clampf(L * .13, .5, 7) * (.6 + w * 1.6)
 	for i in n:
-		var e := b if i == n - 1 else a.lerp(b, float(i + 1) / n) + Fx.rnd(L * jag * 5); B.fx.beam(q, e, Color(.72, .85, 1), w, life); q = e
-		if i % 4 == 2: B.fx.beam(e, e + Fx.rnd(L * 1.4) + (b - a).normalized() * L, Color(.72, .85, 1), w * .5, life * .8)
+		var e := b if i == n - 1 else a.lerp(b, float(i + 1) / n) + Fx.rnd(L * jag * .25); B.fx.arc(q, e, c, W, life, 1 + (i + randi()) % 2)
+		if w > .2: B.fx.arc(q, e + Fx.rnd(L * .12), c * .7, W * .6, life * .7, 2)
+		q = e
+	B.fx.p(b, Vector3.ZERO, W * 1.6, W * 2.4, life, c * 3, Fx.ARC)
 ## 隆起的石塊
 func rocks(p: Vector3, r: float, n: int) -> void:
 	for i in B.fx.n(n): var a := randf() * TAU; var q := p + Vector3(cos(a), 0, sin(a)) * randf() * r; B.fx.chunk(q + Vector3(0, .5, 0), Vector3(cos(a) * 6, randf_range(12, 30), sin(a) * 6), Vector3(randf_range(.5, 1.8), randf_range(.4, 1.2), randf_range(.5, 1.8)), 2.6, B.arena.look.dust * .55)
@@ -70,9 +72,10 @@ func cast(id: String, lv: int) -> String:
 				while s.n < 13 and t > absf(s.n - 6) * .0 + s.n * .035: var q: Vector3 = pts[[6, 5, 7, 4, 8, 3, 9, 2, 10, 1, 11, 0, 12][s.n]]; fx.explode(q + Vector3(0, 1.5, 0), .9); fx.scorch(q.x, q.z, 6); Au.play("boom", q, .7); s.n += 1
 				var live := pts.slice(0, 13)
 				if t < 5.2:
-					for k in fx.n(dt * 75 + randf()): var q: Vector3 = live.pick_random() + Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5)); var hh := randf_range(1, 3.2); fx.p(q + Vector3(0, hh, 0), Vector3(0, randf_range(12, 21), 0), 5.5, 10, randf_range(.45, .8), Color(.3, .28, .26), Fx.BOOM, false, 0, .6)
-					if randf() < dt * 9: fx.smoke(live.pick_random() + Vector3(0, 9, 0), Vector3(0, 10, 0), 6, 16, 2.4, Color(.1, .09, .09), .5)
-					if randf() < dt * 14: fx.sparks(live.pick_random() + Vector3(0, 3, 0), 2, HOT, 16, Vector3.UP * 2)
+					for k in fx.n(dt * 40 + randf()): var q: Vector3 = live.pick_random() + Vector3(randf_range(-2.8, 2.8), .1, randf_range(-2.8, 2.8)); fx.p(q, Vector3(randf_range(-.4, .4), 1, randf_range(-.4, .4)), randf_range(3.5, 6), randf_range(6, 9), randf_range(.6, 1.1), Color(1, .86, .72), Fx.FLAME, false, -1.7)
+					for k in fx.n(dt * 9 + randf()): fx.p(live.pick_random() + Vector3(0, 2.5, 0), Vector3(0, 9, 0), 6, 11, randf_range(.6, .9), Color(1, .8, .6), Fx.FIRE, false, 0, .6)
+					if randf() < dt * 13: fx.p(live.pick_random() + Vector3(0, 9, 0), Vector3(randf_range(1, 4), 11, 0), 7, 20, 2.6, Color(.13, .12, .115), Fx.WISP, false, 0, .5, 0, .85)
+					if randf() < dt * 20: fx.embers(live.pick_random() + Vector3(0, 3, 0), 2, 1.6)
 				s.acc += dt
 				if s.acc > .25 and t < 5.3:
 					s.acc = 0.0
@@ -82,7 +85,7 @@ func cast(id: String, lv: int) -> String:
 		"quake":
 			a.dur = 1.5; p.hold = 1.0; p.inv = 1.2; Au.play("dash"); p.vel = F * 14 + Vector3.UP * 34; p.position.y += .5; fx.dust(p.position, 14, 1.6, 18); fx.telegraph(p.position.x + F.x * 8, p.position.z + F.z * 8, 26, .55); p.over = {"stage": 2, "t": .15}
 			a.seq = [[.36, func() -> void: p.vel = F * 10 + Vector3.DOWN * 90], [.56, func() -> void:
-				p.over = {"stage": 2, "t": .7}; var q := p.position + F * 5; q.y = 0; crack(q.x, q.z, 27); fx.wave(q, 46, .8); fx.dust(q, 30, 3, 36); rocks(q, 20, 34); big_boom(q + Vector3(0, 1, 0), 1.7); Au.play("slam"); B.shake(1); B.stop = .08
+				p.over = {"stage": 2, "t": .7}; var q := p.position + F * 5; q.y = 0; crack(q.x, q.z, 27); fx.wave(q, 46, .8); fx.dust(q, 30, 3, 36); rocks(q, 20, 34); big_boom(q + F * 12 + Vector3(0, 1, 0), 1.35); Au.play("slam"); B.shake(1); B.stop = .08
 				for i in 10: var an := i * TAU / 10; fx.dirt(q + Vector3(cos(an), 0, sin(an)) * 13, 2.2)
 				for e: Unit in near(q, 27):
 					hurt.call(e, 1, 260)
@@ -128,11 +131,14 @@ func cast(id: String, lv: int) -> String:
 			B.shots = B.shots.filter(func(x: Dictionary) -> bool:
 				if x.team == 0: return true
 				fx.sparks(x.p, 2, COLD, 10); return false)
+			for i in 12: var an := i * TAU / 12 + randf() * .4; var o := Vector3(cos(an), 0, sin(an)); bolt(c, p.position + o * randf_range(18, 34) + Vector3(0, .4, 0), .24, randf_range(.14, .3), .3)
+			for i in 9: var o := Fx.dirr() * 6; fx.p(c + o, o * 3, 5, 11, randf_range(.15, .35), COLD * 3, Fx.ARC)
+			fx.p(c, Vector3.ZERO, 30, 12, .18, COLD * 2.4, Fx.GLOW); fx.dust(p.position, 18, 2, 34)
 			for e: Unit in near(c, 45):
 				bolt(c, e.center(), .3, .25); hurt.call(e, 1, 30, "eng")
 				if is_instance_valid(e) and e.alive: B.stun(e, .45 if e.boss else 1.0, 3.0)
 			a.tick = func(dt: float, t: float) -> void:
-				if randf() < dt * 45: var an := randf() * TAU; var q := p.position + Vector3(cos(an), 0, sin(an)) * t * 50; bolt(q + Vector3(0, .3, 0), q + Vector3(cos(an + 1) * 9, 3, sin(an + 1) * 9), .13, .12)
+				for i in fx.n(dt * 110): var an := randf() * TAU; var q := p.position + Vector3(cos(an), 0, sin(an)) * t * 50; bolt(q + Vector3(0, .3, 0), q + Vector3(cos(an + 1.3) * 16, randf_range(1, 6), sin(an + 1.3) * 16), .2, .14); fx.p(q + Vector3(0, 1, 0), Vector3.ZERO, 4, 7, .14, COLD * 2.6, Fx.ARC)
 				for e: Unit in near(p.position, 45):
 					if e.stag_t > 0 and randf() < dt * 14: bolt(e.center() + Fx.rnd(e.r), e.center() + Fx.rnd(e.r * 1.4), .07, .09)
 		"shield":
@@ -221,7 +227,7 @@ func cast(id: String, lv: int) -> String:
 					return
 				if s.n == 0: s.n = 1; B.white = .55; B.shake(1); Au.play("bigboom"); Au.play("bassboom"); Au.play("beam1", null, 1.4, .4); dome(p0, 60, .9, .2); fx.wave(p0, 75, 1.2); fx.dust(p0, 30, 4, 46); crack(p0.x, p0.z, 24, 9)
 				if t < 4.3:
-					var w := 6.5 * smoothstep(1.7, 1.85, t) * (1 - smoothstep(3.9, 4.3, t)); fx.beam(p0 + Vector3(0, 300, 0), p0, HOT, w * 1.25, .05); fx.beam(p0 + Vector3(0, 300, 0), p0, WHITE, w * .7, .05); fx.light(p0 + Vector3(0, 6, 0), WHITE, 14, 80, .1); B.shake(.22, p0); fx.sparks(p0 + Vector3(0, 1, 0), 5, HOT, 60, Vector3.UP * .5); fx.p(p0 + Vector3(0, 3, 0), Vector3.ZERO, 34, 22, .06, HOT * 3, Fx.GLOW)
+					var w := 6.5 * smoothstep(1.7, 1.85, t) * (1 - smoothstep(3.9, 4.3, t)); fx.beam(p0 + Vector3(0, 300, 0), p0, HOT, w * 1.5, .05); fx.arc(p0 + Vector3(0, 90, 0), p0, HOT, w * 2.4, .05, s.n % 3); s.n += 1; fx.beam(p0 + Vector3(0, 90, 0) + Fx.rnd(1), p0 + Fx.rnd(6), HOT, w * .18, .05); fx.light(p0 + Vector3(0, 6, 0), WHITE, 14, 80, .1); B.shake(.22, p0); fx.sparks(p0 + Vector3(0, 1, 0), 5, HOT, 60, Vector3.UP * .5); fx.p(p0 + Vector3(0, 3, 0), Vector3.ZERO, 34, 22, .06, HOT * 3, Fx.GLOW)
 					if randf() < dt * 26: var an := randf() * TAU; fx.explode(p0 + Vector3(cos(an), 0, sin(an)) * randf_range(4, 11), randf_range(.8, 1.4))
 					if randf() < dt * 10: rocks(p0, 9, 3); fx.scorch(p0.x, p0.z, 9)
 					s.acc += dt

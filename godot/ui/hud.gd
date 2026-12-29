@@ -213,9 +213,16 @@ func _keys(y: float) -> void:
 func _fit(x: Texture2D) -> Texture2D: return x
 
 
+## 中文逐字換行，標點不放在行首
+func _wrap(t_: String, w: float) -> PackedStringArray:
+	var o := PackedStringArray(); var c := ""; var F := get_theme_default_font()
+	for ch in t_:
+		if c and F.get_string_size(c + ch, 0, -1, 23).x > w and ch not in "，。？！、；：」）…": o.append(c); c = ""
+		c += ch
+	o.append(c); return o
 func _texts() -> void:
 	var tch := pad.mode == "touch"
-	if line.size(): var por := H > W; var y := (156 if por else 104) + ins.y if tch else H - 176; var w := W - 28 if por else minf(W * .46, 760); var z := 23.0; var a := minf(1, line.t * 3); var c: Color = SPEAKER.get(line.w, Color("ffb35a")); var tw := fb.get_string_size(line.x, 0, -1, 23).x; var L := ceili(tw / (w - 28)); draw_rect(Rect2((W - w) / 2, y, w, 42 + L * 30), Color(.04, .05, .055, .66 * a)); draw_rect(Rect2((W - w) / 2, y, 4, 42 + L * 30), Color(c, a)); tx(Vector2((W - w) / 2 + 16, y + 28), line.w, 21, Color(c, a), 0, fb); draw_multiline_string(ThemeDB.fallback_font if false else get_theme_default_font(), Vector2((W - w) / 2 + 16, y + 58), line.x, HORIZONTAL_ALIGNMENT_LEFT, w - 28, int(z), -1, Color(K.INK, a), TextServer.BREAK_WORD_BOUND | TextServer.BREAK_MANDATORY)
+	if line.size(): var por := H > W; var y := (156 if por else 104) + ins.y if tch else H - 176; var w := W - 28 if por else minf(W * .46, 760); var z := 23.0; var a := minf(1, line.t * 3); var c: Color = SPEAKER.get(line.w, Color("ffb35a")); var L := _wrap(line.x, w - 28).size(); draw_rect(Rect2((W - w) / 2, y, w, 42 + L * 30), Color(.04, .05, .055, .66 * a)); draw_rect(Rect2((W - w) / 2, y, 4, 42 + L * 30), Color(c, a)); tx(Vector2((W - w) / 2 + 16, y + 28), line.w, 21, Color(c, a), 0, fb); var rows := _wrap(line.x, w - 28); for n in rows.size(): draw_string(get_theme_default_font(), Vector2((W - w) / 2 + 16, y + 58 + n * 30), rows[n], HORIZONTAL_ALIGNMENT_LEFT, -1, int(z), Color(K.INK, a))
 	if toast_t > 0: var a := minf(1, toast_t * 3); tx(Vector2(W / 2, H * .66), toast_, 25, Color(K.INK, a), 1, fb, 7)
 	if ban.size() and ban.t < 2.6:
 		var k: float = ban.t; var a := minf(1, k * 6) * minf(1, (2.6 - k) * 3); var o := (1 - smoothstep(0, .22, k)) * 60; var boss: bool = ban.k == "boss"; var y := H * .32; draw_rect(Rect2(0, y - 62, W, 116), Color(.12 if boss else .04, .05, .055, .5 * a)); draw_rect(Rect2(0, y - 62, W, 2), Color(K.RED if boss else K.AMB, a)); draw_rect(Rect2(0, y + 52, W, 2), Color(K.RED if boss else K.AMB, a)); tx(Vector2(W / 2 + o, y + 8), ban.x, 52, Color(1, 1, 1, a), 1, fb, 6); tx(Vector2(W / 2 - o, y + 42), ban.s, 23, Color(K.RED.lightened(.3) if boss else K.AMB, a), 1, fb)

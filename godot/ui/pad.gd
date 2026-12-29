@@ -31,8 +31,16 @@ func place(w: float, h: float, ins: Vector4) -> void:
 	for b: String in LAY:
 		var d: Array = LAY[b]; var c: Variant = S.pos.get(b); var x: float = c.x if c else d[0]; var y: float = c.y if c else d[1]; var s: float = d[2] * (clampf(c.s, .6, 1.8) if c else 1.0); pads[b] = {"p": Vector2(ins.x + x * k if S.lefty else w - ins.z - x * k, h - ins.w - y * k), "r": maxf(20 * U, s * k / 2)}
 func grab() -> void:
-	if mode == "key" and active: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; _cap = false
+	if mode == "key" and active and not free_mouse: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; _cap = false
 func release() -> void: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _cap = false
+## 有些內嵌網頁不允許鎖定滑鼠：連續要求兩次都沒成功，就改用游標移動加上靠邊持續轉向
+var _ask := 0; var _ask_t := 0; var free_mouse := false
+func _capture() -> bool:
+	var now := Time.get_ticks_msec()
+	if _ask > 0 and now - _ask_t > 250: _ask += 1
+	_ask = maxi(_ask, 1); _ask_t = now
+	if _ask >= 3: free_mouse = true; return false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; return true
 func reset() -> void: rebind(); held = {}; edge = {}; keep = {}; fingers = {}; look = Vector2.ZERO; stick = Vector2.ZERO; stick_on = false
 func down(b: String) -> void:
 	held[b] = true; edge[b] = true; pop[b] = 1.0
@@ -58,14 +66,14 @@ func _input(e: InputEvent) -> void:
 	elif e.device == InputEvent.DEVICE_ID_EMULATION: return
 	elif e is InputEventMouseButton:
 		if e.pressed and pause_r.has_point(e.position) and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: pause.emit(); return
-		if e.pressed and (Input.mouse_mode != Input.MOUSE_MODE_CAPTURED): mode = "key"; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; return  # 第一下只用來取回滑鼠，不會誤開火
+		if e.pressed and not free_mouse and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: mode = "key"; if _capture(): return  # 第一下只用來取回滑鼠，不會誤開火
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			if e.pressed: down("lock"); held.erase("lock")
 			return
 		var b: String = map.get(-e.button_index, "")
 		if b and e.pressed: down(b)
 		elif b: held.erase(b)
-	elif e is InputEventMouseMotion and mode == "key" and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or e.button_mask): look += e.screen_relative * .0021
+	elif e is InputEventMouseMotion and mode == "key" and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or e.button_mask or free_mouse): _ask = 0 if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else _ask; look += e.screen_relative * .0021
 	elif e is InputEventJoypadButton and JOY.has(e.button_index):
 		mode = "pad"
 		if e.pressed: down(JOY[e.button_index])
@@ -113,9 +121,11 @@ func read(dt: float) -> Dictionary:
 		m += a; lk += Vector2(r.x * absf(r.x) * 3.4, r.y * absf(r.y) * 2.2) * dt
 		if Input.get_joy_axis(j, JOY_AXIS_TRIGGER_RIGHT) > .4: trig.right = true; mode = "pad"
 		if Input.get_joy_axis(j, JOY_AXIS_TRIGGER_LEFT) > .4: trig.left = true; mode = "pad"
+	if free_mouse and mode == "key":
+		var q := (get_viewport().get_mouse_position() / Vector2(W, H) - Vector2(.5, .5)) * 2; lk += Vector2(signf(q.x) * smoothstep(.72, 1.0, absf(q.x)) * 2.6, signf(q.y) * smoothstep(.8, 1.0, absf(q.y)) * 1.3) * dt
 	if mode == "key" and active:  # 瀏覽器按 Esc 會先放開滑鼠，等同暫停
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: _cap = true
-		elif _cap: _cap = false; pause.emit()
+		elif _cap and not free_mouse: _cap = false; pause.emit()
 	m = m.limit_length(1); lk *= S.sens; var now := Time.get_ticks_msec() / 1000.0; var h := func(b: String) -> bool: return held.has(b) or trig.has(b) or edge.has(b) or keep.get(b, 0.0) > now
 	var cast := -1
 	if edge.has("walk"): S.walk = not S.get("walk", false); Au.play("mech1", null, .4)

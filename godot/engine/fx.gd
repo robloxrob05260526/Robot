@@ -148,6 +148,22 @@ func telegraph(x: float, z: float, r: float, life: float, y := .12) -> void: var
 func scorch(x: float, z: float, r: float) -> void: var o := _grab("scorch", _plane); o.m.position = Vector3(x, randf_range(.05, .1), z); o.m.scale = Vector3.ONE * r; _on(o, 22)
 
 
+## 每種特效各畫一次：著色器編譯與貼圖上傳都在載入畫面後面完成；燈也要亮著，受光材質才會連打光版本一起編好
+func warm(cam: Camera3D) -> void:
+	var o := cam.global_transform * Vector3(0, 0, -30); var x := cam.global_basis.x
+	for k in [HD, EXA, EXB, FLAME, FIRE, SMOKE, WISP, MUZ, ARC, BURST, STAR, FLARE, DIRT, RING, GLOW, SPARK]: p(o + rnd(3), Vector3.ZERO, 1, 1, 1, Color.WHITE, k, k > 8)
+	chunk(o, Vector3.ZERO, Vector3.ONE, 1, Color.GRAY, 1.0, -99)
+	for i in 14: beam(o, o + x * 4, Color.WHITE); scorch(o.x, o.z, 2)
+	for i in 6: telegraph(o.x, o.z, 2, .2); slash(o, 0, 0, 2, Color.WHITE)
+	for i in 3: wave(o, 3, .2)
+	for l: Dictionary in _lights: light(o + Vector3(0, 3, 0), Color.WHITE, .5, 40, 1)
+	for k: String in trace: trace[k].visible_instance_count = 1; trace[k].set_instance_transform(0, Transform3D(Basis(), o)); trace[k].set_instance_color(0, Color.WHITE)
+	pm.set_shader_parameter("now", now + .3); chm.set_shader_parameter("now", now + .3)
+func cool() -> void:
+	for l: Dictionary in _lights: l.t = 0.0; l.l.visible = false
+	for o: Dictionary in _live: o.m.visible = false; _pool[o.k].append(o)
+	_live.clear(); now += 5
+	for k: String in trace: trace[k].visible_instance_count = 0
 func update(dt: float) -> void:
 	_burn_tick(dt); now += dt; pm.set_shader_parameter("now", now); chm.set_shader_parameter("now", now)
 	for q in range(_live.size() - 1, -1, -1):

@@ -61,7 +61,7 @@ func start(o: Dictionary) -> void:
 	await get_tree().create_timer(.15).timeout
 	drop(); await get_tree().process_frame
 	if hangar.is_inside_tree(): remove_child(hangar)
-	await _need(o); battle = Battle.new(); add_child(battle); move_child(battle, 0); battle.setup(cfg); battle.paused = true; battle.ended.connect(_ended); battle.buff_pick.connect(_buff); await get_tree().process_frame; battle.fx.warm(battle.cam) if battle.fx.has_method("warm") else null
+	await _need(o); battle = Battle.new(); add_child(battle); move_child(battle, 0); battle.setup(cfg); battle.paused = true; battle.ended.connect(_ended); battle.buff_pick.connect(_buff); await get_tree().process_frame; await battle.warm()
 	while Time.get_ticks_msec() - t0 < 1400: await get_tree().process_frame
 	br.queue_free(); menu.page.visible = true; menu.hide_all(); battle.paused = false; hud.start(battle); pad.reset(); pad.active = true; pad.grab(); loading = false
 ## 網頁版第一章只需要第一包素材；其他戰場等第二包下載完再進場

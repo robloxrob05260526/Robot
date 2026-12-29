@@ -18,6 +18,13 @@ func tick(dt: float) -> void:
 		else: f.fn.call(k)
 
 
+func warm(st: Node3D) -> void:
+	var i := 0
+	for n in ["dome", "crack"]:
+		var m := MeshInstance3D.new(); m.mesh = _sphere(); m.material_override = _mat(n); st.add_child(m); m.position = Vector3(i * 2, 0, -20); i += 1
+	for n in ["drone", "vtol", "pod", "funnel"]: var m := Gfx.prop(n); st.add_child(m); m.position = Vector3(i * 3 - 8, 5, -40); i += 1
+
+
 # ── 共用零件 ──
 func _mat(n: String) -> ShaderMaterial:
 	if not _sh.has(n): _sh[n] = load("res://shaders/%s.gdshader" % n)

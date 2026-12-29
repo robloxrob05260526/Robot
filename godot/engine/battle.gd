@@ -40,8 +40,9 @@ func spawn(id: String, n: int) -> void:
 	for i in n: spawn_q.append({"id": id, "t": t + i * .35})
 func _born(id: String) -> void:
 	var e: Dictionary = DB.enemies[id]; var D: Dictionary = DB.diffs[int(cfg.diff)]; var k: float = 1 + wave * .17 if cfg.obj == "endless" else cfg.power; var bs: bool = e.get("boss", false); var solo: bool = bs or e.get("ace", false); var hp: float = e.hp * (.62 + k * .38 if solo else k) * (3.1 if e.get("ace", false) else 1.7 if id == "b_kain" else 1.15 if bs else 1.0) * D.hp; var dm: float = e.dmg * (.7 + .3 * k) * D.dmg; var u: Unit
-	if e.kind == "mech": u = Mech.from_def(self, e, hp, dm, 1)
-	else: u = Machine.new().setup(self, 1, e, hp, dm)
+	var st: Array = _stock.get(id, [])
+	if st.size(): u = st.pop_back(); u.hp = hp; u.max_hp = hp; u.dmg = dm; u.visible = true
+	else: u = _make(id, hp, dm)
 	u.phases = int(e.get("phases", 1)); var c := reactor.position if reactor else player.position; var s := arena.spot(48, 74, 13, c) if bs else arena.spot(50, 125, 9) if e.kind == "reactor" else arena.spot(45, 125, 7) if e.kind == "turret" else arena.spot(58, 100, 6, c); u.position = s
 	if e.kind == "drone": u.position.y = 34
 	elif e.kind == "mech": u.position.y = 58 if not bs else 40 if e.get("fly", false) else 50
@@ -51,6 +52,45 @@ func _born(id: String) -> void:
 	if solo:
 		banner.emit(e.name, "目標接近", "boss"); Au.play("siren"); Au.play("subdrop"); Au.music("boss")
 		if e.has("quote"): say([{"who": (e.name as String).split("・")[0], "t": e.quote}], 1.4)
+func _make(id: String, hp: float, dm: float) -> Unit:
+	var e: Dictionary = DB.enemies[id]; return Mech.from_def(self, e, hp, dm, 1) if e.kind == "mech" else Machine.new().setup(self, 1, e, hp, dm)
+## 進場前先把會出場的敵機組好、把所有特效與材質畫過一次，戰鬥中就不必臨時載入模型或編譯著色器
+var _stock := {}; var _want := {}; var _refill := 0.0
+func warm(show := true) -> void:
+	var need := {}
+	for w: Dictionary in cfg.waves:
+		for id: String in w: need[id] = maxi(need.get(id, 0), int(w[id]))
+	if cfg.obj == "endless":
+		for id: String in ["drone", "grunt", "raider", "tank", "sniper", "missiler", "heavy", "elite"]: need[id] = 2
+		for id: String in ["b_spider", "b_kain", "b_colossus", "b_seraph"]: need[id] = 1
+	for id: String in need.keys():
+		if "summon" in DB.enemies[id].get("abilities", []): need.drone = maxi(need.get("drone", 0), 3); need.grunt = maxi(need.get("grunt", 0), 1)
+	var st := Node3D.new(); add_child(st); st.global_transform = cam.global_transform; var n := 0
+	for id: String in need:
+		_want[id] = mini(int(need[id]), 4); _stock[id] = []
+		for i in _want[id]:
+			var u := _make(id, 1, 1); _stock[id].append(u)
+			if i == 0: st.add_child(u); u.position = Vector3((n % 7 - 3) * 9.0, -4, -46 - n / 7 * 12); u.reset_physics_interpolation(); n += 1
+		if show: await get_tree().process_frame
+	for k: String in ["hit0", "hit1", "hit2", "hit3", "clang0", "clang1", "clang2", "boom0", "boom1", "boom2", "boom3", "boom4", "step0", "step1", "stomp", "mech1", "mech2", "dash", "bassboom", "subdrop", "missile", "beam1", "laser1", "rifle1", "rifle2", "cannon", "rail", "slam", "thunder", "slash3", "metalhit", "metalbig", "shield", "charge", "powerup", "powerdown", "siren", "alert", "lock", "latch", "reload", "denied", "equip", "funnel", "drum", "scan", "radio", "tick"]: Au._stream(k)
+	fx.warm(cam); sk.warm(st)
+	if show:
+		for i in 4: await get_tree().process_frame
+	for id: String in _stock:
+		for u: Unit in _stock[id]:
+			if u.get_parent() == st: st.remove_child(u)
+			u.position = Vector3.ZERO; u.rotation = Vector3.ZERO
+	st.queue_free(); fx.cool()
+## 用掉的敵機趁空檔一台一台補回來，下一波才不會同時組裝
+func _restock(dt: float) -> void:
+	_refill -= dt
+	if _refill > 0 or spawn_q.size(): return
+	_refill = .5
+	for id: String in _want:
+		if _stock[id].size() < _want[id] and not DB.enemies[id].get("boss", false) and not DB.enemies[id].get("ace", false): _stock[id].append(_make(id, 1, 1)); return
+func _exit_tree() -> void:
+	for l: Array in _stock.values(): for u: Unit in l: u.free()
+	_stock = {}
 func next_wave() -> void:
 	wave += 1
 	if cfg.obj == "endless":
@@ -390,6 +430,7 @@ func update(real: float, a: Dictionary) -> void:
 				units.remove_at(i); u.queue_free()
 				for x: Unit in units:
 					if x.target == u: x.target = player
+	_restock(real)
 	dodge_cd -= dt; combo_t -= dt; hit_t -= real; kill_t -= real; hurt = lerpf(hurt, (.3 + .12 * sin(t * 6)) if player.alive and player.hp < player.max_hp * .25 else 0.0, 1 - exp(-4 * real)); white = lerpf(white, 0, 1 - exp(-5 * real))
 	if combo_t <= 0: combo = 0
 	for n: Dictionary in nums: n.t += real

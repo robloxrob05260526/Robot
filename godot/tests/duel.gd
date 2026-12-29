@@ -1,5 +1,5 @@
 extends Node
-## 線上對戰測試：兩個行程各跑一台，用本機網路互打。參數 host|join [sk=a,b,c] [all=系列] [lag=秒] [drop=機率] [need=局] [seed=] [theme=] [idle=1] [quit=秒] [shot=前綴:秒,秒]
+## 線上對戰測試：兩個行程各跑一台，用本機網路互打。參數 host|join [sk=a,b,c] [all=系列] [lag=秒] [drop=機率] [need=局] [seed=] [theme=] [look=1 兩邊用不同的自訂外觀] [idle=1] [quit=秒] [shot=前綴:秒,秒]
 var N: Net; var B: Duel; var o := {}; var tag := ""; var nextsk := 6.0; var log_t := 0.0; var gap := []; var shots := []; var pre := ""; var busy := false; var T := 0.0; var hp0 := []
 func _ready() -> void:
 	RenderingServer.render_loop_enabled = false; Engine.max_fps = 60; var A := OS.get_cmdline_user_args(); tag = A[0]
@@ -8,6 +8,10 @@ func _ready() -> void:
 	if o.has("all"):
 		var u := 1; Sv.s.items = []
 		for k in Sv.SLOTS: var l: Array = DB.parts_list.filter(func(p: Dictionary) -> bool: return p.slot == k); var m := l.filter(func(p: Dictionary) -> bool: return p.series == o.all); var p: Dictionary = m[0] if m.size() else l[-1]; Sv.s.items.append({"uid": u, "id": p.id, "lv": 0, "rar": 2, "aff": []}); Sv.s.eq[k] = u; u += 1
+	if o.has("look"):
+		var h := tag == "host"; var l := {"on": true, "reg": {}, "num": "77", "mcol": 0xd9dcd8, "mark": {"armR": 0, "armL": 200, "chest": 103, "back": 201, "legR": 0, "legL": 0}, "part": {"head": "samurai", "legs": "kaino"} if h else {"core": "walker", "arms": "walker"}, "add": {"back": "backblade", "ant": "whip"}, "beam": 0x7ff0c8 if h else 0xff5a3c}
+		for k: String in Look.REG: l.reg[k] = Look.scheme(4 if h else 5)
+		Sv.s.look = Look.clean(l)
 	if o.has("sk"):
 		var l := Array(o.sk.split(","))
 		for i in l.size(): Sv.s.sk.own[l[i]] = 3; Sv.s.sk.load[Sv.frame_of()][i] = l[i]

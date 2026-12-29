@@ -3,9 +3,10 @@ class_name K extends RefCounted
 
 const INK := Color("e8eae5"); const DIM := Color("9ba4a8"); const AMB := Color("e6a444"); const RED := Color("e8604c"); const GRN := Color("8cc79a"); const LINE := Color(.62, .68, .72, .26); const STEEL := Color("171b1e")
 const RC := [Color("aab5bc"), Color("62abe0"), Color("e6ad4a"), Color("ea5f55")]
-static var bold: Font = load("res://assets/font/tc900.ttf"); static var num: Font = _num(); static var _img := {}; static var plate: Texture2D = load("res://assets/ui/plate.webp")
+static var bold: Font = _bold(); static var num: Font = _num(); static var _img := {}; static var plate: Texture2D = load("res://assets/ui/plate.webp")
 
 
+static func _bold() -> Font: var f: FontFile = load("res://assets/font/tc900.ttf"); f.fallbacks = [load("res://assets/font/tc500.ttf")]; return f  # 玩家自訂的名字可能用到粗體沒收的字
 static func _num() -> Font: var f: FontFile = load("res://assets/font/barlow.ttf"); f.fallbacks = [bold]; return f
 static func box(bg: Color, line := Color.TRANSPARENT, bw := 0, pad := 0.0, r := 5) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = bg; s.border_color = line; s.set_border_width_all(bw); s.set_corner_radius_all(r); s.set_content_margin_all(pad); s.anti_aliasing_size = .7; return s

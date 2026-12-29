@@ -10,7 +10,7 @@ signal home
 const THEME := {"city": "晴空舊都", "desert": "赤砂遺跡", "snow": "極凍基地", "orbit": "軌道要塞"}
 const KIND := {"gun": "速射", "shotgun": "散射", "beam": "光束", "rail": "蓄力貫穿", "cannon": "榴彈", "missile": "追蹤飛彈", "melee": "近戰", "funnel": "浮游砲", "shield": "護盾"}
 const TIPS := ["紅色地面標記代表即將落下的攻擊，離開範圍或跳起來。", "姿態條打滿會讓敵機失衡，此時傷害提高 60%。", "瞬衝的瞬間無敵，掐準時機能觸發極限閃避。", "能量武器對重裝機特別有效，實彈則適合輕裝機。", "覺醒中再按一次覺醒，可施放必殺「天穹崩落」。", "超重會明顯拖慢機體，記得看承重。", "集滿同系列 2 件與 4 件零件會啟動套裝效果。", "光盾在受擊前一刻舉起，可完美格擋並反擊。", "技能消耗電能，衝刺太多會放不出來，記得留電。", "覺醒中施放技能不消耗電能，只看冷卻。", "重力奇點先把敵機聚在一起，再接大範圍技能。"]
-var hangar: Hangar; var screen := "title"; var W := 1280.0; var H := 720.0; var port := false; var ins := Vector4.ZERO; var modals := Control.new(); var page := Control.new(); var _toast: PanelContainer; var _tt := 0.0; var _sc := {}
+var vs := Versus.new(self); var hangar: Hangar; var screen := "title"; var W := 1280.0; var H := 720.0; var port := false; var ins := Vector4.ZERO; var modals := Control.new(); var page := Control.new(); var _toast: PanelContainer; var _tt := 0.0; var _sc := {}
 var tab := "mission"; var mis := 0; var diff := 0; var theme_ := "city"; var slot := "core"; var sel := 0; var shop_tab := "daily"; var shop_slot := "right"; var sk_tab := "load"; var sk_frame := ""; var sk_slot := 0; var sk_sel := ""; var _view_seen := ""
 
 
@@ -18,7 +18,7 @@ func _init(h: Hangar) -> void: hangar = h
 func _ready() -> void:
 	theme = K.theme(); K.full(self); mouse_filter = MOUSE_FILTER_IGNORE
 	for c: Control in [page, modals]: K.full(c); c.mouse_filter = MOUSE_FILTER_IGNORE; add_child(c)
-	resized.connect(_layout); _layout()
+	add_child(vs); resized.connect(_layout); _layout()
 func _layout() -> void:
 	W = size.x; H = size.y; port = H > W; var a := DisplayServer.get_display_safe_area(); var w := Vector2(DisplayServer.window_get_size())
 	if OS.has_feature("mobile") and w.x > 0: var k := W / w.x; ins = Vector4(maxf(0, a.position.x * k), maxf(0, a.position.y * k), maxf(0, (w.x - a.end.x) * k), maxf(0, (w.y - a.end.y) * k))
@@ -60,6 +60,7 @@ func hide_all() -> void:
 func re() -> void: Sv.store(); go(screen)
 func _unhandled_input(e: InputEvent) -> void:
 	if not visible: return
+	vs.key(e)
 	if e is InputEventMouseMotion and e.button_mask & 1: hangar.turn(e.relative.x)
 	if e.is_action_pressed("ui_cancel"): back()
 func back() -> bool:
@@ -136,9 +137,10 @@ func full() -> void:
 
 # ── 出擊 ──
 func p_sortie() -> void:
-	var t := tabs([["mission", "劇情戰役"], ["arena", "王牌競技場"], ["endless", "無盡戰線"]], tab, func(v: String) -> void: tab = v; go("sortie")); var pw: int = Sv.frame().power
+	var t := tabs([["mission", "劇情戰役"], ["arena", "王牌競技場"], ["endless", "無盡戰線"], ["versus", "線上對戰"]], tab, func(v: String) -> void: tab = v; go("sortie")); var pw: int = Sv.frame().power
 	match tab:
 		"mission": _missions(t, pw)
+		"versus": panel("出擊", vs.page(), t)
 		"arena":
 			var c := K.col([], 10)
 			for i: int in range(mini(Sv.s.arena, 8), 8) + range(mini(Sv.s.arena, 8)):

@@ -7,6 +7,7 @@ static func _mind(u: Unit) -> Dictionary:
 
 
 static func mech(u: Mech, dt: float, B: Battle) -> void:
+	if u.d.is_empty(): return  # 對戰對手由網路驅動
 	var br: Dictionary = u.d.brain; var m := _mind(u); var c := u.ctl; var t := u.target
 	for k in ["dash", "jump", "right", "left", "shoulder"]: c[k] = false
 	c.boost = true

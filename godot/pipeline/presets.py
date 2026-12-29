@@ -44,6 +44,9 @@ keystore/debug="{KS}"
 keystore/debug_user="androiddebugkey"
 keystore/debug_password="android"
 permissions/vibrate=true
+permissions/internet=true
+permissions/access_network_state=true
+permissions/access_wifi_state=true
 '''
 win = '''binary_format/embed_pck=true
 binary_format/architecture="x86_64"

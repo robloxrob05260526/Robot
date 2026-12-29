@@ -14,8 +14,8 @@ func blank() -> Dictionary:
 	var ld := {}
 	for f in DB.frames: ld[f] = [null, null, null]
 	return {"v": 1, "at": 0, "credits": 6000, "alloy": 20, "chips": 0, "exp": 0, "lv": 1, "tp": 0, "items": items, "next": 10, "eq": eq, "presets": [null, null, null], "paint": (DB.paints[0].paint as Dictionary).duplicate(), "talents": {}, "clear": {}, "arena": 0, "endless": 0, "score": 0, "custom": false,
-		"stats": {"kills": 0, "bosses": 0, "dodges": 0, "staggers": 0, "melee": 0, "sorties": 0, "wins": 0, "dmg": 0, "upgrades": 0, "time": 0, "ods": 0}, "ach": {}, "shop": {"day": "", "items": [], "sold": []}, "daily": "", "tut": false, "sk": {"own": {}, "load": ld, "tix": 10, "sr": 0, "ur": 0, "n": 0},
-		"set": {"q": 1, "qset": false, "music": .6, "sfx": .85, "sens": 1.0, "invert": false, "shake": 1.0, "autoLock": true, "autoFire": false, "numbers": true, "vibrate": true, "view": 0, "walk": false, "keys": {}, "full": true, "pc": false, "lefty": false, "btn": 1.0, "op": .9, "pos": {}}}
+		"stats": {"kills": 0, "bosses": 0, "dodges": 0, "staggers": 0, "melee": 0, "sorties": 0, "wins": 0, "dmg": 0, "upgrades": 0, "time": 0, "ods": 0, "vw": 0, "vl": 0}, "ach": {}, "shop": {"day": "", "items": [], "sold": []}, "daily": "", "tut": false, "sk": {"own": {}, "load": ld, "tix": 10, "sr": 0, "ur": 0, "n": 0},
+		"set": {"q": 1, "qset": false, "music": .6, "sfx": .85, "sens": 1.0, "invert": false, "shake": 1.0, "autoLock": true, "autoFire": false, "numbers": true, "vibrate": true, "view": 0, "walk": false, "nick": "", "keys": {}, "full": true, "pc": false, "lefty": false, "btn": 1.0, "op": .9, "pos": {}}}
 
 
 ## 驗證並補齊匯入或舊版存檔；格式不符回傳空字典

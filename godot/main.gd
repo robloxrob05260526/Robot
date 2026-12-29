@@ -39,6 +39,9 @@ func _input(e: InputEvent) -> void:
 
 func pause() -> void:
 	if not battle or battle.paused or battle.state in ["end", "done"] or over or loading: return
+	if battle is Duel:  # 連線對戰不能停，只疊上選單
+		if not menu.visible: pad.active = false; pad.release(); pad.reset(); menu.visible = true; menu.vs.pause()
+		return
 	battle.paused = true; pad.active = false; pad.release(); pad.reset(); Au.quiet(); menu.visible = true; menu.pause(cur.kind == "endless")
 func resume() -> void:
 	menu.visible = false
@@ -54,14 +57,14 @@ func home() -> void:
 
 func start(o: Dictionary) -> void:
 	if loading: return
-	loading = true; over = false; cur = o; menu.close_all(); var cfg := Sv.make_cfg(o); var im := "m1"
+	loading = true; over = false; cur = o; menu.close_all(); var cfg := Duel.make(o.rule) if o.kind == "pvp" else Sv.make_cfg(o); var im := "m1"
 	if o.kind == "mission": im = "m" + (o.id as String).substr(1)
 	else: im = {"city": "m1", "desert": "m5", "snow": "m9", "orbit": "m10"}[cfg.theme]
 	menu.page.visible = false; menu.visible = true; var br := menu.briefing(cfg.title, cfg.goal, cfg.get("brief", ""), im); Au.music(""); Au.play("scan"); var t0 := Time.get_ticks_msec()
 	await get_tree().create_timer(.15).timeout
 	drop(); await get_tree().process_frame
 	if hangar.is_inside_tree(): remove_child(hangar)
-	await _need(o); battle = Battle.new(); add_child(battle); move_child(battle, 0); battle.setup(cfg); battle.paused = true; battle.ended.connect(_ended); battle.buff_pick.connect(_buff); await get_tree().process_frame; battle.fx.warm(battle.cam) if battle.fx.has_method("warm") else null
+	await _need(o); battle = Duel.new() if o.kind == "pvp" else Battle.new(); add_child(battle); move_child(battle, 0); battle.setup(cfg); battle.paused = true; battle.ended.connect(_ended); battle.buff_pick.connect(_buff); await get_tree().process_frame; battle.fx.warm(battle.cam) if battle.fx.has_method("warm") else null
 	while Time.get_ticks_msec() - t0 < 1400: await get_tree().process_frame
 	br.queue_free(); menu.page.visible = true; menu.hide_all(); battle.paused = false; hud.start(battle); pad.reset(); pad.active = true; pad.grab(); loading = false
 ## 網頁版第一章只需要第一包素材；其他戰場等第二包下載完再進場
@@ -72,7 +75,9 @@ func _buff() -> void:
 	battle.paused = true; pad.active = false; pad.release(); menu.visible = true; menu.buff(func(id: String) -> void: battle.apply_buff(id); resume())
 func _ended(r: Dictionary) -> void:
 	if over: return
-	over = true; pad.active = false; pad.release(); hud.stop(); var w := Sv.settle(cur, r); menu.result(cur, r, w); Au.music("hangar")
+	over = true; pad.active = false; pad.release(); hud.stop()
+	if cur.kind == "pvp": menu.vs.result(r); Au.music("hangar"); return
+	var w := Sv.settle(cur, r); menu.result(cur, r, w); Au.music("hangar")
 func _process(dt: float) -> void:
 	if battle and not loading and not battle.paused: battle.update(minf(dt, .1), pad.read(dt)); _ease(dt)
 ## 連續數秒跑不動就自動降一級畫質；玩家自己調過畫質後不再介入

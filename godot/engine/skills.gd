@@ -129,7 +129,7 @@ func cast(id: String, lv: int) -> String:
 		"emp":
 			a.dur = .9; var c := p.center(); dome(c, 47, .7, .16); B.white = .2; B.shake(.8); Au.play("thunder"); Au.play("powerdown", null, 1, 1.4); Au.play("bassboom"); fx.wave(p.position, 46, .7)
 			B.shots = B.shots.filter(func(x: Dictionary) -> bool:
-				if x.team == 0: return true
+				if x.team == p.team: return true
 				fx.sparks(x.p, 2, COLD, 10); return false)
 			for i in 12: var an := i * TAU / 12 + randf() * .4; var o := Vector3(cos(an), 0, sin(an)); bolt(c, p.position + o * randf_range(18, 34) + Vector3(0, .4, 0), .24, randf_range(.14, .3), .3)
 			for i in 9: var o := Fx.dirr() * 6; fx.p(c + o, o * 3, 5, 11, randf_range(.15, .35), COLD * 3, Fx.ARC)

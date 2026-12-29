@@ -68,7 +68,7 @@ window.sfNet = (() => {
   let room = null, st = 'wait', now = null, err = '', turn = 0, off = []; const box = new Map();
   (async () => { try { room = await window.claude?.use?.('room'); } catch {} st = room ? 'yes' : 'no'; if (room) room.onConnection(() => {}, () => { st = 'no'; }); })();
   const hear = (l) => { for (const p of l) if (!p.sameTab && p.kind !== 'agent' && p.presence?.d) box.set(p.peer, p.presence.d); };
-  const leave = () => { turn++; for (const f of off) f(); off = []; box.clear(); const r = now; now = null; if (!r) return; r.presence({ d: null }).catch(() => {}); if (r !== room) setTimeout(() => r.leave().catch(() => {}), 300); };
+  const leave = () => { turn++; for (const f of off) f(); off = []; box.clear(); const r = now; now = null; if (!r) return; /* 只留最新狀態，馬上清空會蓋掉剛送出的道別 */ setTimeout(() => { if (now === r) return; r.presence({ d: null }).catch(() => {}); if (r !== room) r.leave().catch(() => {}); }, 500); };
   const join = async (code) => {
     leave(); err = ''; const me = turn; let r;
     try { r = await room.join('sf-' + code.toLowerCase()); } catch (e) { if (e?.code === 'not_permitted') r = room; else { if (me === turn) err = '目前連不上對戰房間，請稍後再試'; return; } }

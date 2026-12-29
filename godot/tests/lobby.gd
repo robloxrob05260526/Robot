@@ -1,5 +1,5 @@
 extends Node
-## 線上對戰的完整流程測試：真正的遊戲外殼，從大廳開房、加入、準備、打完到再戰。參數 host|join 截圖前綴 [port=] [rounds=場數] [leave=秒]
+## 線上對戰的完整流程測試：真正的遊戲外殼，從大廳開房、加入、準備、打完到再戰。參數 host|join 截圖前綴 [mode=lan|web] [port=] [rounds=場數] [leave=秒]
 var M: Main; var V: Versus; var A: PackedStringArray; var o := {}; var tag := ""; var busy := false
 func say(t: String) -> void: print("%s %.1f %s" % [tag, Time.get_ticks_msec() / 1000.0, t])
 func snap(n: String) -> void:
@@ -17,7 +17,7 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false; Engine.max_fps = 60; A = OS.get_cmdline_user_args(); tag = A[0]
 	for x in A.slice(2): o[x.split("=")[0]] = x.split("=")[1]
 	Sv.s = Sv.blank(); Sv.s.set.sfx = 0.0; Sv.s.set.music = 0.0; Sv.s.set.nick = "赤狼" if tag == "host" else "夜鷹"; M = load("res://main.tscn").instantiate(); add_child(M); V = M.menu.vs; await get_tree().create_timer(.5).timeout; M.menu.tab = "versus"; M.menu.go("sortie"); await get_tree().create_timer(.4).timeout; await snap("1entry"); V.side = "enter"; V.typed = "7KM"; M.menu.go("sortie"); await snap("1enter"); V.side = "open"; V.typed = ""
-	V.net = Net.new(); V.add_child(V.net); V._bind(); V.mode = "lan"; V.net.port += int(o.get("port", "0")); V.rule.need = 1; V._check(V.net.open("lan", Duel.card(), "ABCDE") if tag == "host" else V.net.enter("lan", "ABCDE", Duel.card(), "127.0.0.1")); await get_tree().process_frame
+	V.net = Net.new(); V.add_child(V.net); V._bind(); var md: String = o.get("mode", "lan"); V.mode = md; V.net.port += int(o.get("port", "0")); V.rule.need = 1; V._check(V.net.open(md, Duel.card(), "ABCDE") if tag == "host" else V.net.enter(md, "ABCDE", Duel.card(), "127.0.0.1")); await get_tree().process_frame
 	if tag == "host": await snap("2wait")
 	if not await until(func() -> bool: return V.net and V.net.on, 60): return
 	for n in int(o.get("rounds", "1")):

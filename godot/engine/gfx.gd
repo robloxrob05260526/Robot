@@ -28,11 +28,12 @@ func tex(path: String) -> Texture2D:
 
 const HARD := ["rifle", "gatling", "shotgun", "beamrifle", "smg", "bazooka", "railgun", "plasma", "blade", "pile", "shield", "pod", "vls", "twincannon", "laser", "funnel", "turret", "sentry", "tank", "drone", "vtol", "spider", "dash", "head_seraph", "tanks", "silo", "hangar", "bunker", "entry", "depot", "car"]
 ## 原模型沒有貼圖的道具，改用掃描材質投影
-const SKIN := {"hangar": {"ska": "corrugated", "skn": "corrugated_n", "sfa": "concrete", "sk": 1.0, "sks": .16, "skc": Color(.66, .7, .72), "skf": Color(.95, .95, .95), "skm": .55}, "moon1": {"ska": "crag", "skn": "crag_n", "sfa": "crag", "sk": 1.0, "sks": .09, "skc": Color(1, 1, 1), "skf": Color(1, 1, 1)}, "pile": {"ska": "metal", "skn": "metal_n", "sfa": "metal", "sk": 1.0, "sks": .6, "skc": Color(.95, .98, 1), "skf": Color(.95, .98, 1), "skm": .8}}
+const SKIN := {"hangar": {"ska": "corrugated", "skn": "corrugated_n", "sfa": "concrete", "sk": 1.0, "sks": .16, "skc": Color(.66, .7, .72), "skf": Color(.95, .95, .95), "skm": .55}, "vls": {"ska": "metal", "skn": "metal_n", "sfa": "metal", "sk": .8, "sks": .5, "skc": Color(.8, .84, .78), "skf": Color(.8, .84, .78), "skm": .5}, "pile": {"ska": "metal", "skn": "metal_n", "sfa": "metal", "sk": 1.0, "sks": .6, "skc": Color(.95, .98, 1), "skf": Color(.95, .98, 1), "skm": .8}}
 ## 每台機體各自一份材質，才能獨立控制焦損、閃白與塗裝
 func new_mat(kind: String, name_: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = MECH; var k := kind + "/" + name_
 	m.set_shader_parameter("ta", tex(k + "_a.webp")); m.set_shader_parameter("to_", tex(k + "_o.webp")); m.set_shader_parameter("tn", tex(k + "_n.webp")); m.set_shader_parameter("det", tex("tex/det.webp")); m.set_shader_parameter("dk", 0.0 if quality < 1 else 1.0 if kind == "mech" or name_ in HARD else 0.0)
+	m.set_shader_parameter("grime", 0.0 if quality < 1 else .8 if kind == "mech" else .45)
 	if SKIN.has(name_) and kind == "prop": for p: String in SKIN[name_]: m.set_shader_parameter(p, tex("tex/%s.webp" % SKIN[name_][p]) if SKIN[name_][p] is String else SKIN[name_][p])
 	return m
 

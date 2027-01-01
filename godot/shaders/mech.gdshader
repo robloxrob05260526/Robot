@@ -29,6 +29,7 @@ uniform float sks = 0.1;
 uniform vec3 skc : source_color = vec3(1.0);
 uniform vec3 skf : source_color = vec3(0.6);
 uniform float skm = 0.0;
+uniform float grime = 0.0; // 油污與風沙：大面積明暗不均，乾淨的塗裝才不會像塑膠
 uniform vec3 rim : source_color = vec3(0.0);
 varying vec3 lp;
 varying float wy;
@@ -55,7 +56,7 @@ void fragment() {
 	a = mix(a, vec3(0.012), b * 0.92);
 	ALBEDO = a; ROUGHNESS = clamp(mix(o.g, 0.95, b), 0.16, 1.0); METALLIC = o.b * (1.0 - b) * 0.92; SPECULAR = 0.45;
 	vec3 nm = vec3(n.rg, 1.0); vec2 q = nm.xy * 2.0 - 1.0; NORMAL_MAP = vec3(nm.xy, sqrt(max(0.0, 1.0 - dot(q, q))) * 0.5 + 0.5);
-	if (dk > 0.0 && -VERTEX.z < 90.0) { vec3 an = abs(lnm); vec2 duv = (an.x > an.y && an.x > an.z ? lp.zy : an.y > an.z ? lp.xz : lp.xy) * ds; float df = dk * smoothstep(90.0, 30.0, -VERTEX.z) * (1.0 - o.r); vec3 dx = texture(det, duv).rgb; NORMAL_MAP.xy += (dx.rg - 0.5) * 1.1 * df; float w = (dx.b - 0.5) * df; ROUGHNESS = clamp(ROUGHNESS + w * 0.55, 0.12, 1.0); ALBEDO *= 1.0 + w * 0.5; }
+	if (dk > 0.0 && -VERTEX.z < 90.0) { vec3 an = abs(lnm); vec2 duv = (an.x > an.y && an.x > an.z ? lp.zy : an.y > an.z ? lp.xz : lp.xy) * ds; float df = dk * smoothstep(90.0, 30.0, -VERTEX.z) * (1.0 - o.r); vec3 dx = texture(det, duv).rgb; NORMAL_MAP.xy += (dx.rg - 0.5) * 1.1 * df; float w = (dx.b - 0.5) * df; if (grime > 0.0) { float g1 = texture(det, duv * 0.19 + 0.37).b, g2 = texture(det, vec2(duv.x * 0.9, duv.y * 0.12)).b; float gg = smoothstep(0.42, 0.72, g1 * 0.6 + g2 * 0.4) * grime * (1.0 - o.r); ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.42, 0.37, 0.31) + vec3(0.012, 0.01, 0.008), gg * 0.8); ROUGHNESS = mix(ROUGHNESS, 0.85, gg * 0.6); METALLIC *= 1.0 - gg * 0.5; } ROUGHNESS = clamp(ROUGHNESS + w * 0.55, 0.12, 1.0); ALBEDO *= 1.0 + w * 0.5; }
 	vec3 e = mix(a, glow.rgb * max(max(a.r, a.g), a.b), glow_tint) * o.r * emit * (1.0 - b);
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
 	EMISSION = e + vec3(1.0, 0.92, 0.82) * flash * 0.9 + rim * f;

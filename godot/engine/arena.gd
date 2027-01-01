@@ -17,7 +17,7 @@ func setup(t: String, sd: int) -> Arena:
 		"desert": _desert()
 		"snow": _snow()
 		"orbit": _orbit()
-	_batch(); _probe(); return self
+	_batch(); return self
 
 
 ## 把同模型的擺設併成一次繪製，依方位分塊保留視野裁切
@@ -36,13 +36,12 @@ func _batch() -> void:
 func _light() -> void:
 	var q: int = Gfx.quality; var we := WorldEnvironment.new(); we.environment = env; add_child(we); var sm := ShaderMaterial.new(); var sky := Sky.new()
 	if look.sky != "":
-		sm.shader = load("res://shaders/sky.gdshader"); sm.set_shader_parameter("pano", load("res://assets/sky/%s.webp" % look.sky)); sm.set_shader_parameter("energy", .8); sm.set_shader_parameter("haze", look.haze); sm.set_shader_parameter("sun_col", look.sun_c); var sd: Vector3 = Basis.from_euler(look.sun * PI / 180).z; sm.set_shader_parameter("yaw", -atan2(sd.x, -sd.z) / TAU)  # 照片裡的太陽對準打光方向
+		sm.shader = load("res://shaders/sky.gdshader"); sm.set_shader_parameter("pano", load("res://assets/sky/%s.webp" % look.sky)); sm.set_shader_parameter("energy", .8); sm.set_shader_parameter("haze", look.haze); var rf: Array = {"city": [Color(.4, .39, .37), .24, 1.0], "desert": [Color(.62, .47, .31), .2, 0.0], "snow": [Color(.72, .76, .8), .26, 0.0]}[theme]; sm.set_shader_parameter("grd", rf[0]); sm.set_shader_parameter("sil", rf[1]); sm.set_shader_parameter("blocky", rf[2]); sm.set_shader_parameter("sun_col", look.sun_c); var sd: Vector3 = Basis.from_euler(look.sun * PI / 180).z; sm.set_shader_parameter("yaw", -atan2(sd.x, -sd.z) / TAU)  # 照片裡的太陽對準打光方向
 	else: sm.shader = load("res://shaders/space.gdshader")
 	sky_mat = sm; sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_256 if q > 1 else Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_QUALITY if q else Sky.PROCESS_MODE_INCREMENTAL; env.background_mode = Environment.BG_SKY; env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_color = Color(.42, .5, .62); env.ambient_light_energy = look.amb; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = .92; env.tonemap_white = 5.0
 	if look.sky == "":  # 太空沒有天空散射：以地球反照補光，暗面才看得見細節
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.36, .44, .56); env.ambient_light_energy = .62; env.ambient_light_sky_contribution = 0.0
-		var es := DirectionalLight3D.new(); es.rotation_degrees = Vector3(-18, 200, 0); es.light_color = Color(.6, .76, 1); es.light_energy = .38; es.light_specular = .4; es.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(es)
+		env.ambient_light_color = Color(.4, .47, .58); env.ambient_light_energy = .9; env.ambient_light_sky_contribution = .25
 	env.fog_enabled = look.fog > 0; env.fog_light_color = look.haze; env.fog_density = look.fog; env.fog_sky_affect = 0.0; env.fog_aerial_perspective = 0.0; env.fog_sun_scatter = .12
 	env.glow_enabled = q > 0; env.glow_intensity = .55; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.15; env.glow_strength = .9
 	env.adjustment_enabled = true; env.adjustment_saturation = .88; env.adjustment_contrast = 1.05
@@ -53,12 +52,6 @@ func _light() -> void:
 ## 每個戰場的調色：暗部與亮部的偏色（低飽和、不做霓虹）
 const GRADE := {"city": {"lift": Color(.0, .003, .008), "gain": Color(1.01, 1.0, .975)}, "desert": {"lift": Color(.006, .002, .0), "gain": Color(1.02, 1.0, .95)}, "snow": {"lift": Color(.0, .004, .012), "gain": Color(1.02, 1.0, .96)}, "orbit": {"lift": Color(.0, .002, .006), "gain": Color(1.0, 1.0, 1.0)}}
 var lens: Lens
-
-
-## 反射探針：把建築與地形也映進機體裝甲、玻璃、積水與冰面（進場時拍一次）
-func _probe() -> void:
-	if Gfx.quality < 1: return
-	var p := ReflectionProbe.new(); p.size = Vector3(340, 190, 340); p.position = Vector3(0, maxf(hy(0, 0), 0) + 16, 0); p.update_mode = ReflectionProbe.UPDATE_ONCE; p.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; p.max_distance = 700; p.intensity = 1.0; p.blend_distance = 30; p.enable_shadows = false; p.mesh_lod_threshold = 8; add_child(p)
 
 
 func _ground() -> void:
@@ -267,7 +260,7 @@ func _wrecks(n: int) -> void:
 			break
 ## 軌道甲板的多層平台
 func _decks() -> void:
-	var top := _smat("hangar", Color(.62, .64, .68), .06, .6, .4); var side := _smat("metal", Color(.42, .44, .48), .1, .5, .6); var trim := _smat("metal", Color(.75, .55, .2), .2, .6, .2)
+	var top := _smat("hangar", Color(.62, .64, .68), .06, .6, .4); var side := _smat("metal", Color(1.5, 1.6, 1.75), .1, .55, .35); var trim := _smat("metal", Color(2.4, 1.7, .6), .2, .6, .1)
 	for i in 13:
 		for t in 30:
 			var a := rng.randf() * TAU; var r := rng.randf_range(34, 122); var x := cos(a) * r; var z := sin(a) * r; var w := rng.randf_range(13, 26); var d := rng.randf_range(13, 26)

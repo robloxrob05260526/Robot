@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>鋼穹：零號協議 Godot 版</title>
+<meta name="claude:search" content="3D 機甲對戰動作遊戲，以 Godot 引擎製作：操控重裝機甲射擊、近戰、瞬衝與升空，換裝九個部位並強化改造，抽取十六種技能自由配裝，挑戰十二關劇情、首領戰、王牌競技場與無盡防線。寫實軍武風格的白天戰場，支援手機觸控、鍵盤滑鼠與手把。Mecha action game, robot shooter.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0e10">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#0b0e10;color:#e9edf0;overflow:hidden;font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+#canvas{position:fixed;inset:0;display:block;width:100%;height:100%;outline:none;touch-action:none}
+#boot{position:fixed;inset:0;display:flex;align-items:flex-end;background:#0b0e10 url(boot.jpg) 62% 30%/cover;transition:opacity .5s}
+#boot.off{opacity:0;pointer-events:none}
+#boot>div{width:100%;padding:90px max(28px,env(safe-area-inset-right)) max(30px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left));background:linear-gradient(#0b0e1000,#0b0e10e8 62%)}
+h1{font-size:clamp(34px,7vw,54px);line-height:1.1;font-weight:900;letter-spacing:.04em}
+#msg{margin:10px 0 12px;max-width:44em;color:#c3cbd1}
+#bar{height:5px;max-width:560px;background:#ffffff26;border-radius:3px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#e09a34}
+#more{position:fixed;left:50%;bottom:calc(6px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:2px 12px;border-radius:4px;background:#0b0e10b0;color:#c3cbd1;font-size:13px;pointer-events:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="boot"><div><h1>鋼穹：零號協議</h1><p id="msg">正在準備機庫</p><div id="bar"><i></i></div></div></div>
+<div id="more" hidden></div>
+<script src="index.js"></script>
+<script>
+{
+const FILES = /*FILES*/{};
+const $ = (i) => document.getElementById(i), msg = $('msg'), fill = $('bar').firstChild;
+const mb = (n) => Math.round(n / 1048576);
+const sleep = (t) => new Promise((r) => setTimeout(r, t));
+/** 依序下載分段並直接寫進同一塊記憶體；單段失敗會重試 */
+async function grab(set, tick) {
+  const out = new Uint8Array(set.size); let at = 0;
+  for (const f of set.parts) {
+    for (let n = 0; ; n++) {
+      let p = at;
+      try {
+        const r = await fetch(f); if (!r.ok) throw new Error(f + ' ' + r.status);
+        const rd = r.body.getReader();
+        for (;;) { const { done, value } = await rd.read(); if (done) break; out.set(value, p); p += value.length; tick(p); }
+        at = p; break;
+      } catch (e) { if (n >= 4) throw e; await sleep(800 * 2 ** n); }
+    }
+  }
+  if (at !== set.size) throw new Error('檔案大小不符');
+  return out;
+}
+function fail(e) { console.error(e); msg.textContent = '載入失敗：' + (e && e.message || e) + '。請確認網路後重新整理頁面。'; }
+
+// 雲端存檔：本機優先，登入 claude.ai 時另存一份私人備份
+let doc = null, pend = null, busy = false, timer = 0;
+async function push() { if (busy || !doc || !pend) return; const v = pend; pend = null; busy = true; try { await doc.set(v); } catch { pend = pend || v; } busy = false; if (pend) { clearTimeout(timer); timer = setTimeout(push, 8000); } }
+window.sfPush = (at, save) => { pend = { at, save }; clearTimeout(timer); timer = setTimeout(push, 2500); };
+(async () => {
+  try {
+    if (!window.claude?.use) return;
+    const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return;
+    const id = await user.id(); if (!id) return;
+    const d = db.doc('data/users/' + id + '/save'), s = await d.get(); if (s.metadata?.fromCache) return;
+    const v = s.exists ? s.data() : null; if (v && typeof v.save === 'string') window.sfCloud = v.save;
+    await sleep(3000); doc = d; if (pend && !(v && v.at > pend.at)) push();
+  } catch (e) { console.warn('cloud', e); }
+})();
+// 線上對戰：借用頁面的即時房間傳資料。每人只公布「最新一包」，掉包由遊戲裡的 Net 補送
+window.sfNet = (() => {
+  let room = null, st = 'wait', now = null, err = '', turn = 0, off = []; const box = new Map();
+  (async () => { try { room = await window.claude?.use?.('room'); } catch {} st = room ? 'yes' : 'no'; if (room) room.onConnection(() => {}, () => { st = 'no'; }); })();
+  const hear = (l) => { for (const p of l) if (!p.sameTab && p.kind !== 'agent' && p.presence?.d) box.set(p.peer, p.presence.d); };
+  const leave = () => { turn++; for (const f of off) f(); off = []; box.clear(); const r = now; now = null; if (!r) return; /* 只留最新狀態，馬上清空會蓋掉剛送出的道別 */ setTimeout(() => { if (now === r) return; r.presence({ d: null }).catch(() => {}); if (r !== room) r.leave().catch(() => {}); }, 500); };
+  const join = async (code) => {
+    leave(); err = ''; const me = turn; let r;
+    try { r = await room.join('sf-' + code.toLowerCase()); } catch (e) { if (e?.code === 'not_permitted') r = room; else { if (me === turn) err = '目前連不上對戰房間，請稍後再試'; return; } }
+    if (me !== turn) { if (r !== room) r.leave().catch(() => {}); return; }
+    now = r; off.push(r.onPeers((c) => { hear(c.joined); hear(c.updated); }, () => { err = '對戰房間的連線中斷了'; }));
+  };
+  return { ready: () => st, join, leave, send: (s) => { now?.presence({ d: JSON.parse(s) }).catch(() => {}); }, poll: () => { const m = [...box.values()]; box.clear(); return JSON.stringify({ err, m }); } };
+})();
+addEventListener('visibilitychange', () => { if (document.hidden) push(); });
+
+(async () => {
+  const c = document.createElement('canvas').getContext('webgl2'); if (!c) { msg.textContent = '這個瀏覽器不支援 WebGL 2，請改用新版 Chrome、Edge、Safari 或 Firefox。'; return; }
+  c.getExtension('WEBGL_lose_context')?.loseContext();
+  const got = { wasm: 0, base: 0 }, all = FILES.wasm.size + FILES.base.size;
+  const show = () => { const n = got.wasm + got.base; fill.style.width = n / all * 100 + '%'; msg.textContent = '下載遊戲中 ' + mb(n) + ' / ' + mb(all) + ' MB'; };
+  let wasm, base;
+  try { [wasm, base] = await Promise.all([grab(FILES.wasm, (n) => { got.wasm = n; show(); }), grab(FILES.base, (n) => { got.base = n; show(); })]); } catch (e) { return fail(e); }
+  msg.textContent = '啟動引擎中，第一次會比較久';
+  const real = window.fetch;
+  window.fetch = (u, o) => String(u.url || u).includes('index.wasm') ? Promise.resolve(new Response(FILES.wasm.gz ? new Blob([wasm]).stream().pipeThrough(new DecompressionStream('gzip')) : wasm, { headers: { 'Content-Type': 'application/wasm' } })) : real(u, o);
+  const engine = new Engine({ args: ['--main-pack', 'base.pck'], canvasResizePolicy: 2, executable: 'index', focusCanvas: true, canvas: $('canvas'), fileSizes: { 'index.wasm': FILES.wasm.raw }, onExit: () => { msg.textContent = '遊戲已結束，重新整理頁面即可再玩。'; $('boot').classList.remove('off'); } });
+  window.sfReady = () => { $('boot').classList.add('off'); setTimeout(() => $('boot').hidden = true, 600); more(engine); };
+  try { await engine.init('index'); engine.copyToFS('/base.pck', base); base = null; wasm = null; await engine.start({}); } catch (e) { fail(e); }
+})();
+/** 進入遊戲後才在背景下載第二包 */
+async function more(engine) {
+  const el = $('more'), n = FILES.more.size;
+  for (;;) {
+    try {
+      el.hidden = false; const b = await grab(FILES.more, (k) => { window.sfMore = Math.min(.99, k / n); el.textContent = '背景下載其餘機體與戰場 ' + Math.floor(k / n * 100) + '%'; });
+      engine.copyToFS('/more.pck', b); window.sfMore = 1; el.hidden = true; return;
+    } catch (e) { console.warn(e); el.textContent = '其餘素材下載中斷，稍後自動重試'; await sleep(10000); }
+  }
+}
+}
+</script>
+</body>
+</html>

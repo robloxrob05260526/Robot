@@ -26,10 +26,15 @@ func tex(path: String) -> Texture2D:
 	return _tex[path]
 
 
+const HARD := ["rifle", "gatling", "shotgun", "beamrifle", "smg", "bazooka", "railgun", "plasma", "blade", "pile", "shield", "pod", "vls", "twincannon", "laser", "funnel", "turret", "sentry", "tank", "drone", "vtol", "spider", "dash", "head_seraph", "tanks", "silo", "hangar", "bunker", "entry", "depot", "car"]
+## 原模型沒有貼圖的道具，改用掃描材質投影
+const SKIN := {"hangar": {"ska": "corrugated", "skn": "corrugated_n", "sfa": "concrete", "sk": 1.0, "sks": .16, "skc": Color(.66, .7, .72), "skf": Color(.95, .95, .95), "skm": .55}, "moon1": {"ska": "crag", "skn": "crag_n", "sfa": "crag", "sk": 1.0, "sks": .09, "skc": Color(1, 1, 1), "skf": Color(1, 1, 1)}, "pile": {"ska": "metal", "skn": "metal_n", "sfa": "metal", "sk": 1.0, "sks": .6, "skc": Color(.95, .98, 1), "skf": Color(.95, .98, 1), "skm": .8}}
 ## 每台機體各自一份材質，才能獨立控制焦損、閃白與塗裝
 func new_mat(kind: String, name_: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = MECH; var k := kind + "/" + name_
-	m.set_shader_parameter("ta", tex(k + "_a.webp")); m.set_shader_parameter("to_", tex(k + "_o.webp")); m.set_shader_parameter("tn", tex(k + "_n.webp")); return m
+	m.set_shader_parameter("ta", tex(k + "_a.webp")); m.set_shader_parameter("to_", tex(k + "_o.webp")); m.set_shader_parameter("tn", tex(k + "_n.webp")); m.set_shader_parameter("det", tex("tex/det.webp")); m.set_shader_parameter("dk", 0.0 if quality < 1 else 1.0 if kind == "mech" or name_ in HARD else 0.0)
+	if SKIN.has(name_) and kind == "prop": for p: String in SKIN[name_]: m.set_shader_parameter(p, tex("tex/%s.webp" % SKIN[name_][p]) if SKIN[name_][p] is String else SKIN[name_][p])
+	return m
 
 
 func prop_mat(name_: String) -> ShaderMaterial:
@@ -46,12 +51,13 @@ func clear() -> void: _mesh.clear(); _mat.clear(); _tex.clear()
 
 ## 依畫質套用解析度、抗鋸齒與陰影貼圖大小
 func apply() -> void:
-	quality = int(Sv.s.set.q); var v := get_tree().root; v.mesh_lod_threshold = [5.0, 2.5, 1.0][quality]; rescale(); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]; RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 3072][quality], true)
+	quality = int(Sv.s.set.q); var v := get_tree().root; v.mesh_lod_threshold = [5.0, 2.5, 1.0][quality]; rescale(); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]; RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][quality], true); v.positional_shadow_atlas_size = [0, 1024, 2048][quality]; v.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if quality > 0 and vulkan() else Viewport.SCREEN_SPACE_AA_DISABLED; v.use_debanding = true; v.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_16X][quality]; v.texture_mipmap_bias = [0.0, -.25, -.5][quality]
 
 
+func vulkan() -> bool: return RenderingServer.get_rendering_device() != null
 ## 3D 解析度；dyn 為流暢度調節的倍率
 var dyn := 1.0
-func rescale() -> void: var v := get_tree().root; var px := DisplayServer.window_get_size(); var lim: float = [560.0, 760.0, 1200.0][quality]; v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = clampf(lim * dyn / maxf(minf(px.x, px.y), 1), .3, 1.0)
+func rescale() -> void: var v := get_tree().root; var px := DisplayServer.window_get_size(); var lim: float = [600.0, 864.0, 1440.0][quality]; v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = clampf(lim * dyn / maxf(minf(px.x, px.y), 1), .3, 1.0)
 
 
 # ── 網頁版第二素材包 ──

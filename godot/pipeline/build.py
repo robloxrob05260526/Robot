@@ -7,6 +7,7 @@ from PIL import Image
 from gltfio import Gltf, write
 from segment import OUT, SRC, run
 from specs import M
+from upscale import up
 
 C, SZ = ctypes, ctypes.c_size_t
 mo.meshopt_simplifyWithAttributes.restype = SZ
@@ -67,7 +68,11 @@ def atlas(g, mats, area, S, paint=None):
         x, y, s = p[i]; M_ = g.j["materials"][m] if m >= 0 else {}; pb = M_.get("pbrMetallicRoughness", {})
 
         def tx(t, mode="RGB"):
-            im = g.tex(t); return None if im is None else np.asarray(im.convert(mode).resize((s, s), Image.LANCZOS if im.width > s else Image.BICUBIC), np.float32) / 255
+            im = g.tex(t)
+            if im is None: return None
+            im = im.convert(mode)
+            if s > im.width and im.width >= 128: im = Image.fromarray((up(np.asarray(im, np.float32) / 255) * 255 + .5).astype(np.uint8))  # 原圖不夠大：AI 放大四倍再縮到需要的尺寸
+            return np.asarray(im.resize((s, s), Image.LANCZOS if im.width > s else Image.BICUBIC), np.float32) / 255
 
         sg = M_.get("extensions", {}).get("KHR_materials_pbrSpecularGlossiness", {})
         fac = np.array(pb.get("baseColorFactor", sg.get("diffuseFactor", [1, 1, 1, 1]))[:3], np.float32) ** (1 / 2.2)
@@ -95,7 +100,10 @@ def atlas(g, mats, area, S, paint=None):
 
 
 def save(base, A, O, N):
-    for k, t in (("a", A), ("o", O), ("n", N)): Image.fromarray((t * 255 + .5).astype(np.uint8)).save(f"{base}_{k}.webp", quality=90 if k == "a" else 93, method=4)
+    for k, t in (("a", A), ("o", O), ("n", N)):
+        im = Image.fromarray((t * 255 + .5).astype(np.uint8))
+        if k == "o": im = im.resize((im.width // 2,) * 2, Image.BOX)
+        im.save(f"{base}_{k}.webp", quality=88 if k == "a" else 90, method=4)
 
 
 def tri_area(v, f): return np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1).sum()
@@ -136,7 +144,7 @@ def blade(e, tip, edge, grip, x0):
 def mech(name):
     run(name); d = pickle.load(open(f"{OUT}/{name}.pkl", "rb")); g = Gltf(f"{SRC}/{M[name]['id']}.glb"); os.makedirs(DST, exist_ok=True)
     segs = {k: blade(v, *BLADE[k[1:]]) if k[1:] in BLADE else v for k, v in d["seg"].items()}; body = {k: v for k, v in segs.items() if k[0] != "*"}
-    r = bake(g, segs, 2048, f"{DST}/{name}", M[name]["tris"], PAINT.get(name)); nodes, J = [], d["J"]
+    r = bake(g, segs, 4096, f"{DST}/{name}", M[name]["tris"], PAINT.get(name)); nodes, J = [], d["J"]
     for k, (v, n, uv, f) in r.items():
         q = k.split("_"); o = np.zeros(3) if k[1:] in BLADE else (v.min(0) + v.max(0)) / 2 if k[0] == "*" else J[ORG[q[0]] + ("_" + q[1] if len(q) > 1 else "")]
         nodes.append((k.strip("*") if k[0] != "*" else "w_" + k[1:], o, v - o, n, uv, f, name))

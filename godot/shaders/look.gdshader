@@ -25,6 +25,8 @@ uniform float dissolve = 0.0;
 uniform float bright = 1.0;
 uniform float dust = 0.0;
 uniform vec3 dust_col : source_color = vec3(0.5, 0.45, 0.38);
+uniform sampler2D det : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float dk = 0.0;
 uniform vec3 rim : source_color = vec3(0.0);
 uniform vec4 mcol : source_color = vec4(1.0);
 uniform vec4 mo[2]; // 標誌中心；w＝字數，0 為不用
@@ -69,6 +71,7 @@ void fragment() {
 	a = mix(a, vec3(0.012), b * 0.92);
 	ALBEDO = a; ROUGHNESS = clamp(mix(rough, 0.95, b), 0.08, 1.0); METALLIC = met * (1.0 - b); SPECULAR = mix(0.45, fin.z, pw);
 	NORMAL_MAP = vec3(n.xy, sqrt(max(0.0, 1.0 - dot(q, q))) * 0.5 + 0.5);
+	if (dk > 0.0 && -VERTEX.z < 90.0) { vec3 an = abs(lnm); vec2 duv = (an.x > an.y && an.x > an.z ? lp.zy : an.y > an.z ? lp.xz : lp.xy) * 0.34; float df = dk * smoothstep(90.0, 30.0, -VERTEX.z) * (1.0 - o.r); vec3 dx = texture(det, duv).rgb; NORMAL_MAP.xy += (dx.rg - 0.5) * 1.1 * df; float w = (dx.b - 0.5) * df; ROUGHNESS = clamp(ROUGHNESS + w * 0.5, 0.08, 1.0); ALBEDO *= 1.0 + w * 0.45; }
 	float f = pow(1.0 - fr, 2.5); vec3 e = mix(a0, glow.rgb * max(max(a0.r, a0.g), a0.b), glow_tint) * o.r * emit * (1.0 - b);
 	EMISSION = e + vec3(1.0, 0.92, 0.82) * flash * 0.9 + rim * f;
 	if (dissolve > 0.0) { float d2 = ln3(lp * 1.7) * 0.7 + ln3(lp * 5.0) * 0.3; EMISSION += vec3(3.0, 0.9, 0.15) * smoothstep(dissolve + 0.07, dissolve, d2); }

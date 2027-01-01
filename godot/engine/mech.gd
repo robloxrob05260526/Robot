@@ -231,7 +231,7 @@ func _wake(dt: float, sp: float) -> void:
 				var t: Trail = _tl[rig.jets.size() + i]
 				if t: t.add(rig.chest.global_transform * Vector3((i * 2 - 1) * 2.6, 2.4, -1.2), Vector3.ZERO, clampf((v3 - 40) / 60, 0, .8))
 	_dash_fx -= dt
-	if hot and _dash_fx <= 0 and not first: _dash_fx = .055 if dash_t > 0 else .13; fx.ghost(rig, Color(1, .52, .22) * (.6 if dash_t > 0 else .2), .28)
+	if hot and _dash_fx <= 0 and not first: _dash_fx = .055 if dash_t > 0 else .13; fx.ghost(rig, Color(1, .52, .22) * (.6 if dash_t > 0 else .14), .28)
 	if not hot: return
 	var d := vel.normalized(); var g := fx.gnd(position.x, position.z); var alt := position.y - g
 	if randf() < dt * 40: var q := B.cam.global_position + d * randf_range(26, 60) + Fx.rnd(16); q.y = maxf(q.y, g + 1); fx.p(q, d * -34, .05, .05, .3, Color(1, .97, .92) * .8, Fx.SPARK, true, 2.6)

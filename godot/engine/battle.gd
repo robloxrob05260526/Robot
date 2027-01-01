@@ -553,7 +553,7 @@ func _camera(real: float) -> void:
 	for i in 6:
 		if not arena.inside(at - f * 1.2): break
 		at = at.lerp(o, .3)
-	at.y = maxf(arena.hy(at.x, at.z) + 1.2, at.y); cam.global_position = at + nz; cam.look_at(at + f * 30, Vector3.UP); cam.rotate_object_local(Vector3.BACK, sin(t * 40) * s * .03 + _roll); cam.fov = 58 + minf(18, fov_kick) + minf(8, p.vel.length() * .075) + p.rush_k * 9
+	at.y = maxf(arena.hy(at.x, at.z) + 1.2, at.y); cam.global_position = at + nz; cam.look_at(at + f * 30, Vector3.UP); cam.rotate_object_local(Vector3.BACK, sin(t * 40) * s * .03 + _roll); cam.fov = 58 + minf(18, fov_kick) + minf(8, p.vel.length() * .075) + p.rush_k * 9; arena.lens.rush(clampf(p.rush_k * .38 + fov_kick * .03, 0, .7))
 
 
 ## 駕駛艙視角：鏡頭在機體胸口，儀表板以自己的慣性跟隨視線，隨步伐與受擊晃動

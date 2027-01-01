@@ -17,9 +17,9 @@ dest_files=["res://.godot/imported/desert.webp-a03ef0ccf2f4cb82aa79863b3dc7050e.
 
 compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.86
-compress/uastc_level=0
-compress/rdo_quality_loss=6.0
+compress/lossy_quality=0.9
+compress/uastc_level=1
+compress/rdo_quality_loss=1.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

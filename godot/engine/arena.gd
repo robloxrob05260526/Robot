@@ -3,9 +3,9 @@ class_name Arena extends Node3D
 
 const R := 150.0
 const LOOK := {
-	"city": {"sky": "city", "sun": Vector3(-46, 38, 0), "sun_c": Color(1, .95, .86), "e": 1.35, "amb": .62, "haze": Color(.66, .72, .78), "fog": .0011, "dust": Color(.56, .53, .49), "music": "battle1"},
-	"desert": {"sky": "desert", "sun": Vector3(-42, -50, 0), "sun_c": Color(1, .92, .78), "e": 1.5, "amb": .58, "haze": Color(.78, .68, .55), "fog": .0016, "dust": Color(.68, .54, .38), "music": "battle2"},
-	"snow": {"sky": "snow", "sun": Vector3(-34, 40, 0), "sun_c": Color(1, .95, .9), "e": 1.05, "amb": .55, "haze": Color(.66, .73, .81), "fog": .0021, "dust": Color(.86, .9, .95), "music": "battle1"},
+	"city": {"sky": "city", "sun": Vector3(-40, 122, 0), "sun_c": Color(1, .95, .86), "e": 1.5, "amb": .82, "haze": Color(.66, .72, .78), "fog": .0011, "dust": Color(.56, .53, .49), "music": "battle1"},
+	"desert": {"sky": "desert", "sun": Vector3(-42, -50, 0), "sun_c": Color(1, .92, .78), "e": 1.5, "amb": .85, "haze": Color(.78, .68, .55), "fog": .0016, "dust": Color(.68, .54, .38), "music": "battle2"},
+	"snow": {"sky": "snow", "sun": Vector3(-27, 118, 0), "sun_c": Color(1, .94, .86), "e": 1.45, "amb": .7, "haze": Color(.66, .73, .81), "fog": .0021, "dust": Color(.86, .9, .95), "music": "battle1"},
 	"orbit": {"sky": "", "sun": Vector3(-44, 25, 0), "sun_c": Color(1, .97, .93), "e": 1.7, "amb": 1.0, "haze": Color(.05, .06, .09), "fog": 0.0, "dust": Color(.5, .5, .52), "music": "orbit"}}
 var sky_mat: ShaderMaterial; var theme := ""; var look: Dictionary; var boxes := []; var rng := RandomNumberGenerator.new(); var env := Environment.new(); var sun := DirectionalLight3D.new(); var clear_r := 34.0
 
@@ -17,7 +17,7 @@ func setup(t: String, sd: int) -> Arena:
 		"desert": _desert()
 		"snow": _snow()
 		"orbit": _orbit()
-	_batch(); return self
+	_batch(); _probe(); return self
 
 
 ## 把同模型的擺設併成一次繪製，依方位分塊保留視野裁切
@@ -36,21 +36,37 @@ func _batch() -> void:
 func _light() -> void:
 	var q: int = Gfx.quality; var we := WorldEnvironment.new(); we.environment = env; add_child(we); var sm := ShaderMaterial.new(); var sky := Sky.new()
 	if look.sky != "":
-		sm.shader = load("res://shaders/sky.gdshader"); sm.set_shader_parameter("pano", load("res://assets/sky/%s.webp" % look.sky)); sm.set_shader_parameter("energy", .8); sm.set_shader_parameter("haze", look.haze); sm.set_shader_parameter("sun_col", look.sun_c)
+		sm.shader = load("res://shaders/sky.gdshader"); sm.set_shader_parameter("pano", load("res://assets/sky/%s.webp" % look.sky)); sm.set_shader_parameter("energy", .8); sm.set_shader_parameter("haze", look.haze); sm.set_shader_parameter("sun_col", look.sun_c); var sd: Vector3 = Basis.from_euler(look.sun * PI / 180).z; sm.set_shader_parameter("yaw", -atan2(sd.x, -sd.z) / TAU)  # 照片裡的太陽對準打光方向
 	else: sm.shader = load("res://shaders/space.gdshader")
-	sky_mat = sm; sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_QUALITY if q else Sky.PROCESS_MODE_INCREMENTAL; env.background_mode = Environment.BG_SKY; env.sky = sky
+	sky_mat = sm; sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_256 if q > 1 else Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_QUALITY if q else Sky.PROCESS_MODE_INCREMENTAL; env.background_mode = Environment.BG_SKY; env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_color = Color(.42, .5, .62); env.ambient_light_energy = look.amb; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = .92; env.tonemap_white = 5.0
+	if look.sky == "":  # 太空沒有天空散射：以地球反照補光，暗面才看得見細節
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.36, .44, .56); env.ambient_light_energy = .62; env.ambient_light_sky_contribution = 0.0
+		var es := DirectionalLight3D.new(); es.rotation_degrees = Vector3(-18, 200, 0); es.light_color = Color(.6, .76, 1); es.light_energy = .38; es.light_specular = .4; es.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(es)
 	env.fog_enabled = look.fog > 0; env.fog_light_color = look.haze; env.fog_density = look.fog; env.fog_sky_affect = 0.0; env.fog_aerial_perspective = 0.0; env.fog_sun_scatter = .12
 	env.glow_enabled = q > 0; env.glow_intensity = .55; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.15; env.glow_strength = .9
 	env.adjustment_enabled = true; env.adjustment_saturation = .88; env.adjustment_contrast = 1.05
-	sun.rotation_degrees = look.sun; sun.light_color = look.sun_c; sun.light_energy = look.e; sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q else DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = [70.0, 130.0, 190.0][q]; sun.directional_shadow_split_1 = .25; sun.shadow_blur = 1.2; sun.shadow_bias = .06; sun.shadow_normal_bias = 1.4; sun.light_angular_distance = 0.4; add_child(sun)
+	sun.rotation_degrees = look.sun; sun.light_color = look.sun_c; sun.light_energy = look.e; sun.shadow_enabled = true; sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][q]; sun.directional_shadow_max_distance = [70.0, 130.0, 260.0][q]; sun.directional_shadow_blend_splits = q > 1; sun.directional_shadow_split_1 = .25 if q < 2 else .09; sun.directional_shadow_split_2 = .24; sun.directional_shadow_split_3 = .5; sun.directional_shadow_fade_start = .85; sun.shadow_blur = 1.2; sun.shadow_bias = .05; sun.shadow_normal_bias = 1.3; sun.light_angular_distance = .5; add_child(sun)
+	lens = Lens.new().setup(sun, GRADE[theme], {"city": .42, "desert": .6, "snow": .5, "orbit": .12}[theme]); add_child(lens)
+
+
+## 每個戰場的調色：暗部與亮部的偏色（低飽和、不做霓虹）
+const GRADE := {"city": {"lift": Color(.0, .003, .008), "gain": Color(1.01, 1.0, .975)}, "desert": {"lift": Color(.006, .002, .0), "gain": Color(1.02, 1.0, .95)}, "snow": {"lift": Color(.0, .004, .012), "gain": Color(1.02, 1.0, .96)}, "orbit": {"lift": Color(.0, .002, .006), "gain": Color(1.0, 1.0, 1.0)}}
+var lens: Lens
+
+
+## 反射探針：把建築與地形也映進機體裝甲、玻璃、積水與冰面（進場時拍一次）
+func _probe() -> void:
+	if Gfx.quality < 1: return
+	var p := ReflectionProbe.new(); p.size = Vector3(340, 190, 340); p.position = Vector3(0, maxf(hy(0, 0), 0) + 16, 0); p.update_mode = ReflectionProbe.UPDATE_ONCE; p.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; p.max_distance = 700; p.intensity = 1.0; p.blend_distance = 30; p.enable_shadows = false; p.mesh_lod_threshold = 8; add_child(p)
 
 
 func _ground() -> void:
-	var m := ShaderMaterial.new(); m.shader = load("res://shaders/ground.gdshader"); var T: Array = {"city": ["asphalt", "paving"], "desert": ["sand", "rock"], "snow": ["snow", "rock"], "orbit": ["hangar", "metal"]}[theme]
-	for i in 2: m.set_shader_parameter("a%d" % (i + 1), load("res://assets/tex/%s.webp" % T[i])); m.set_shader_parameter("n%d" % (i + 1), load("res://assets/tex/%s_n.webp" % T[i]))
-	var nt := NoiseTexture2D.new(); var fn := FastNoiseLite.new(); fn.frequency = .012; fn.fractal_octaves = 4; nt.noise = fn; nt.width = 256; nt.height = 256; nt.seamless = true; nt.generate_mipmaps = true; m.set_shader_parameter("noise", nt)
-	var P := {"city": {"city": 1.0, "s1": .06, "s2": .12, "t1": Color(.72, .72, .74), "t2": Color(.72, .7, .68)}, "desert": {"cover": .6, "s1": .05, "s2": .035, "t1": Color(.78, .7, .6), "t2": Color(1, .85, .68)}, "snow": {"cover": .68, "s1": .05, "s2": .04, "t1": Color(.66, .7, .76), "t2": Color(.6, .62, .66), "rough": .8}, "orbit": {"cover": .55, "s1": .05, "s2": .05, "t1": Color(.62, .64, .68), "t2": Color(.5, .52, .56), "rough": .6, "metal": .4}}
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/ground.gdshader"); var T: Array = {"city": ["asphalt", "paving", "rubble"], "desert": ["sand", "rock", "gravel"], "snow": ["snow", "crag", "clump"], "orbit": ["hangar", "metal", "rubble"]}[theme]
+	for i in 3: m.set_shader_parameter("a%d" % (i + 1), load("res://assets/tex/%s.webp" % T[i])); m.set_shader_parameter("n%d" % (i + 1), load("res://assets/tex/%s_n.webp" % T[i]))
+	var nt := NoiseTexture2D.new(); var fn := FastNoiseLite.new(); fn.frequency = .012; fn.fractal_octaves = 4; nt.noise = fn; nt.width = 512; nt.height = 512; nt.seamless = true; nt.generate_mipmaps = true; m.set_shader_parameter("noise", nt)
+	var P := {"city": {"city": 1.0, "s1": .11, "s2": .13, "s3": .16, "cover3": .74, "t1": Color(.8, .8, .82), "t2": Color(.86, .84, .82), "t3": Color(.7, .66, .6), "wet": .29}, "desert": {"cover": .62, "s1": .07, "s2": .045, "s3": .12, "cover3": .55, "t1": Color(1.6, 1.42, 1.16), "t2": Color(1.2, 1.08, .94), "t3": Color(1.2, 1.08, .94)}, "snow": {"cover": .72, "s1": .06, "s2": .05, "s3": .12, "cover3": .66, "t1": Color(1.05, 1.08, 1.12), "t2": Color(1.6, 1.62, 1.7), "t3": Color(1, 1.03, 1.08), "spark": 1.4}, "orbit": {"cover": .6, "s1": .05, "s2": .06, "s3": .14, "cover3": .95, "t1": Color(.62, .64, .68), "t2": Color(.7, .72, .76), "gloss": .75, "metal": .45}}
+	m.set_shader_parameter("para", [0.0, 0.0, .34][Gfx.quality])
 	for k in P[theme]: m.set_shader_parameter(k, P[theme][k])
 	var g := MeshInstance3D.new(); g.material_override = m; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.set_shader_parameter("relief", 0.0 if theme in ["orbit"] else 1.0)
@@ -132,7 +148,6 @@ func _outer() -> Mesh:
 ## 放置模型；q 為 90 度的倍數時加入碰撞盒
 func put(n: String, x: float, z: float, q := 0, s := 1.0, solid := .92, node := "body", dust := 0.0) -> MeshInstance3D:
 	var mt := Gfx.prop_mat(n)
-	if n == "hangar": mt.set_shader_parameter("bright", .5)
 	if n in ["tree", "log1", "log2", "boulders", "lamp", "shrub"]: mt.set_shader_parameter("near_fade", 24.0 if n == "tree" else 13.0)
 	if dust > 0: mt.set_shader_parameter("dust", dust); mt.set_shader_parameter("dust_col", Color(.9, .93, .97) if theme == "snow" else look.dust)
 	var m := Gfx.prop(n, node); var gy := hy(x, z) - (.0 if theme in ["city", "orbit"] else .25 * s); m.position = Vector3(x, gy, z); m.rotation.y = q * PI / 2; m.scale = Vector3.ONE * s; add_child(m); m.set_meta("put", 1)

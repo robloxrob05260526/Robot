@@ -22,7 +22,7 @@ func _init(q := 1) -> void:
 	dens = [.5, .85, 1.0][q]; var quad := QuadMesh.new(); pm.shader = preload("res://shaders/fx.gdshader"); pm.set_shader_parameter("hd", load("res://assets/tex/fx_hd.webp")); pm.set_shader_parameter("ex", load("res://assets/tex/fx_ex.webp")); pm.set_shader_parameter("sp", load("res://assets/tex/fx_sp.webp")); pm.render_priority = 2
 	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = quad; mm.instance_count = N; _mmi(mm, pm)
 	chm.shader = preload("res://shaders/chunk.gdshader"); cm.transform_format = MultiMesh.TRANSFORM_3D; cm.use_colors = true; cm.use_custom_data = true; cm.mesh = BoxMesh.new(); cm.instance_count = CH; _mmi(cm, chm)
-	for x in 4: var l := OmniLight3D.new(); l.omni_attenuation = 1.4; l.visible = false; add_child(l); _lights.append({"l": l, "t": 0.0, "life": 1.0, "e": 0.0})
+	for x in (4 if q < 2 else 7): var l := OmniLight3D.new(); l.omni_attenuation = 1.4; l.visible = false; add_child(l); _lights.append({"l": l, "t": 0.0, "life": 1.0, "e": 0.0})
 	for x in ["beam", "wave", "slash", "tele", "scorch", "cone"]: sh[x] = load("res://shaders/%s.gdshader" % x)
 	for k in ["bullet", "beam", "orb", "missile"]:  # 每類彈體一個 MultiMesh，由戰鬥每幀寫入
 		var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_colors = true; var mat: Material

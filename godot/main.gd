@@ -9,6 +9,7 @@ func _ready() -> void:
 	if OS.has_feature("windows") or OS.has_feature("linuxbsd") and not OS.has_feature("editor"):  # 電腦版：第一次啟動用全螢幕與最高畫質
 		if not Sv.s.set.pc: Sv.s.set.pc = true; Sv.s.set.q = 2; Gfx.quality = 2; Gfx.apply(); Sv.store()
 		if Sv.s.set.get("full", true) and not OS.has_environment("SF_DENS"): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif Gfx.vulkan() and not Sv.s.set.hd: Sv.s.set.hd = true; Sv.s.set.q = 2; Gfx.quality = 2; Gfx.apply(); Sv.store()  # 手機換成 Vulkan 渲染後，第一次啟動直接用最高畫質；跑不動時流暢度調節會自動降
 	menu.sortie.connect(start); menu.keys.connect(func(done: Callable) -> void: hud.edit_keys(done)); menu.resume.connect(resume); menu.restart.connect(func() -> void: start(cur)); menu.retreat.connect(func() -> void: battle.quit()); menu.home.connect(home); pad.pause.connect(pause); menu.resized.connect(func() -> void: hud.ins = menu.ins; hud.resize())
 	Sv.changed.connect(func() -> void: if menu.visible and not battle: hangar.fit())
 	Gfx.filled.connect(func() -> void: if not battle: hangar.fit())

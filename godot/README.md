@@ -1,6 +1,6 @@
 # 鋼穹：零號協議（Godot 版）
 
-Godot 4.7.1、GDScript、相容渲染器（OpenGL ES 3），同一份專案輸出網頁、Android 與 Windows。
+Godot 4.7.1、GDScript，Vulkan 行動渲染器加自製後製（`engine/lens.gd`）；沒有 Vulkan 的手機自動退回 OpenGL ES 3。3.0.0 起只發行 Android APK，網頁與 Windows 的輸出設定留著但不再更新。
 
 | 路徑 | 內容 |
 | --- | --- |
@@ -16,18 +16,22 @@ Godot 4.7.1、GDScript、相容渲染器（OpenGL ES 3），同一份專案輸�
 先把專案複製到另一個資料夾再處理，免得壓縮設定蓋掉開發用的匯入設定。
 
 ```bash
-python3 pipeline/imports.py release         # 貼圖改用 Basis Universal
+python3 pipeline/imports.py release         # 貼圖改用 Basis Universal（手機載入後為 ASTC 4×4）
 python3 pipeline/fonts.py <複本>            # 需要 pip install fonttools
 python3 pipeline/presets.py <複本> <keystore>
 godot --headless --path <複本> --import
-godot --headless --path <複本> --export-release base build/web/index.html
-godot --headless --path <複本> --export-pack more build/web/more.pck
-python3 pipeline/web.py <複本>/build/web <輸出> web/boot.jpg
+godot --headless --path <複本> --export-release android <apk>
 ```
 
-自動對戰：`godot --headless --path . --fixed-fps 60 res://tests/battle.tscn -- /tmp/x m6 400 fit=1 seed=2`
+## 畫質
 
-Android 與 Windows 用 `--export-release android <apk>`、`--export-release windows <exe>`。
+- `shaders/air.gdshader`：讀深度做環境遮蔽、接觸陰影、陽光散射。`shaders/final.gdshader`：銳化、調色、暗角、高速徑向模糊。`Lens.tune()` 依畫質調整取樣數，「流暢」全部關閉。
+- `shaders/ground.gdshader`：三層掃描材質依高度混合，含視差、積水、冰面。`shaders/sky.gdshader` 在反射用的環境圖裡加上地面與天際線；不要改用 `ReflectionProbe`，在行動渲染器下會出現紫色雜訊。
+- 貼圖：`pipeline/upscale.py` 以 Real-ESRGAN（ONNX，`$SR_DIR/g.onnx`）放大原始貼圖，`build.py`、`props.py`、`ground.py` 會呼叫它。原模型沒有貼圖的道具在 `Gfx.SKIN` 指定掃描材質。
+- 重建機體後要重跑 `python3 pipeline/marks.py`。
+- 沒有顯示卡也能測 Vulkan：安裝 `mesa-vulkan-drivers`，設 `VK_ICD_FILENAMES` 指向 `lvp_icd.json`，加上 `--rendering-method mobile --rendering-driver vulkan`。
+
+自動對戰：`godot --headless --path . --fixed-fps 60 res://tests/battle.tscn -- /tmp/x m6 400 fit=1 seed=2`
 
 特效圖集由 `pipeline/fx_atlas.py` 產生；`fx_*` 貼圖是預乘透明，匯入時不可開啟 `fix_alpha_border`，否則煙塵會有亮邊。
 

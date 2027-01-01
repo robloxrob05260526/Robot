@@ -66,7 +66,7 @@ void fragment() {
 		c *= mix(1.0, 0.52, dp); ro = mix(ro, mix(0.34, 0.03, pool), dp); nx *= 1.0 - pool; nx += pool * 0.012 * (vec2(texture(noise, p * 0.3 + TIME * 0.02).r, texture(noise, p * 0.3 - TIME * 0.017 + 0.5).r) - 0.5);
 	}
 	if (ice > 0.0) { float ck = smoothstep(0.03, 0.0, abs(texture(noise, p * 0.03).r - 0.5)) + smoothstep(0.02, 0.0, abs(texture(noise, p * 0.017 + 0.2).r - 0.48)); vec3 v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); vec2 dp = p - v.xz / max(v.y, 0.25) * 1.1; float ck2 = smoothstep(0.05, 0.0, abs(texture(noise, dp * 0.03).r - 0.5)); // 冰層深處的裂紋
-		c = mix(c, mix(vec3(0.10, 0.19, 0.25), vec3(0.26, 0.38, 0.45), m1) + 0.3 * min(ck, 1.0) + 0.1 * ck2 + 0.2 * smoothstep(0.55, 0.75, m2), ice * 0.92); ro = mix(ro, 0.07 + 0.3 * smoothstep(0.5, 0.75, m2) + 0.2 * min(ck, 1.0), ice); nx *= 1.0 - ice * 0.9; }
+		c = mix(c, mix(vec3(0.10, 0.19, 0.25), vec3(0.26, 0.38, 0.45), m1) + 0.11 * min(ck, 1.0) + 0.06 * ck2 + 0.2 * smoothstep(0.55, 0.75, m2), ice * 0.92); ro = mix(ro, 0.07 + 0.3 * smoothstep(0.5, 0.75, m2) + 0.2 * min(ck, 1.0), ice); nx *= 1.0 - ice * 0.9; }
 	ALBEDO = c; ROUGHNESS = mix(ro, 0.95, sc * 0.8); METALLIC = metal * (1.0 - w2 * 0.5); SPECULAR = mix(0.4, 0.5, wet);
 	NORMAL_MAP = vec3(nx * 0.5 + 0.5, 1.0); NORMAL_MAP_DEPTH = 1.0;
 	if (spark > 0.0 && dist < 60.0) { vec2 g = floor(wp.xz * 9.0); float r = h2(g); vec3 v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); EMISSION = vec3(1.0, 0.98, 0.94) * spark * step(0.985, r) * pow(max(0.0, sin(r * 400.0 + dot(v, vec3(53.0, 31.0, 47.0)))), 24.0) * smoothstep(60.0, 20.0, dist) * (1.0 - ice) * (1.0 - st) * smoothstep(0.4, 0.1, length(fract(wp.xz * 9.0) - 0.5)); }

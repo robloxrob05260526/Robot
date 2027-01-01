@@ -5,7 +5,7 @@ const R := 150.0
 const LOOK := {
 	"city": {"sky": "city", "sun": Vector3(-40, 122, 0), "sun_c": Color(1, .95, .86), "e": 1.5, "amb": .82, "haze": Color(.66, .72, .78), "fog": .0011, "dust": Color(.56, .53, .49), "music": "battle1"},
 	"desert": {"sky": "desert", "sun": Vector3(-42, -50, 0), "sun_c": Color(1, .92, .78), "e": 1.5, "amb": .85, "haze": Color(.78, .68, .55), "fog": .0016, "dust": Color(.68, .54, .38), "music": "battle2"},
-	"snow": {"sky": "snow", "sun": Vector3(-27, 118, 0), "sun_c": Color(1, .94, .86), "e": 1.45, "amb": .7, "haze": Color(.66, .73, .81), "fog": .0021, "dust": Color(.86, .9, .95), "music": "battle1"},
+	"snow": {"sky": "snow", "sun": Vector3(-27, 118, 0), "sun_c": Color(1, .94, .86), "e": 1.45, "amb": .7, "haze": Color(.66, .73, .81), "fog": .0033, "dust": Color(.86, .9, .95), "music": "battle1"},
 	"orbit": {"sky": "", "sun": Vector3(-44, 25, 0), "sun_c": Color(1, .97, .93), "e": 1.7, "amb": 1.0, "haze": Color(.05, .06, .09), "fog": 0.0, "dust": Color(.5, .5, .52), "music": "orbit"}}
 var sky_mat: ShaderMaterial; var theme := ""; var look: Dictionary; var boxes := []; var rng := RandomNumberGenerator.new(); var env := Environment.new(); var sun := DirectionalLight3D.new(); var clear_r := 34.0
 

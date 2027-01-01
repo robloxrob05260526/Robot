@@ -52,8 +52,8 @@ void fragment() {
 	} else {
 		vec4 t = mode.w < 0.5 ? mix(texture(hd, uvs.xy), texture(hd, uvs.zw), mode.x) : mix(texture(ex, uvs.xy), texture(ex, uvs.zw), mode.x);
 		vec3 c = t.rgb; float lum = max(c.r, c.g); vec3 lin = c * c * (0.6 + 0.4 * c); float hot = clamp(max((c.r - c.b) * 1.7, (lum - 0.75) * 4.0), 0.0, 1.0); float g = mode.z * gf;
-		if (mode.w > 3.5) { ALBEDO = lin * col.rgb * 5.0 * g * col.a; ALPHA = clamp(t.a * g * 0.6, 0.0, 1.0); }
-		else if (mode.w > 2.5) { ALBEDO = lin * col.rgb * (1.6 + 3.4 * lum) * g * col.a; ALPHA = clamp(t.a * g * col.a * 0.8, 0.0, 1.0); }
-		else { ALBEDO = ((lin * 0.9 + c * 0.42 + t.a * 0.11) * (amb * 0.6 + sun * 0.8) * (0.35 + 0.65 * col.rgb) * (1.0 - hot) + lin * vec3(1.0, 0.86, 0.72) * hot * (0.9 + 2.1 * lum * lum)) * g * col.a; ALPHA = clamp(t.a * g * col.a, 0.0, 1.0); }
+		if (mode.w > 3.5) { ALBEDO = lin * col.rgb * 6.5 * g * col.a; ALPHA = clamp(t.a * g * 0.6, 0.0, 1.0); }
+		else if (mode.w > 2.5) { ALBEDO = lin * col.rgb * (1.8 + 4.6 * lum * lum) * g * col.a; ALPHA = clamp(t.a * g * col.a * 0.8, 0.0, 1.0); }
+		else { ALBEDO = ((lin * 0.9 + c * 0.42 + t.a * 0.11) * (amb * 0.6 + sun * 0.8) * (0.35 + 0.65 * col.rgb) * (1.0 - hot) + lin * vec3(1.0, 0.86, 0.72) * hot * (0.9 + 3.4 * lum * lum)) * g * col.a; ALPHA = clamp(t.a * g * col.a, 0.0, 1.0); }
 	}
 }

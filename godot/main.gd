@@ -56,6 +56,7 @@ func home() -> void:
 	hangar.fit(); hangar.enter(); menu.go("hub"); Au.music("hangar")
 
 
+var _theme := ""
 func start(o: Dictionary) -> void:
 	if loading: return
 	loading = true; over = false; cur = o; menu.close_all(); var cfg := Duel.make(o.rule) if o.kind == "pvp" else Sv.make_cfg(o); var im := "m1"
@@ -65,6 +66,7 @@ func start(o: Dictionary) -> void:
 	await get_tree().create_timer(.15).timeout
 	drop(); await get_tree().process_frame
 	if hangar.is_inside_tree(): remove_child(hangar)
+	if cfg.theme != _theme: _theme = cfg.theme; Gfx.clear()  # 換戰場就放掉上一個戰場的貼圖與模型，記憶體不會越玩越多
 	await _need(o); battle = Duel.new() if o.kind == "pvp" else Battle.new(); add_child(battle); move_child(battle, 0); battle.setup(cfg); battle.paused = true; battle.ended.connect(_ended); battle.buff_pick.connect(_buff); await get_tree().process_frame; await battle.warm(); await hud.warm(battle)
 	while Time.get_ticks_msec() - t0 < 1400: await get_tree().process_frame
 	br.queue_free(); menu.page.visible = true; menu.hide_all(); battle.paused = false; hud.start(battle); pad.reset(); pad.active = true; pad.grab(); loading = false

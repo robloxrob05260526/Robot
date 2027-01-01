@@ -5,7 +5,7 @@ const R := 150.0
 const LOOK := {
 	"city": {"sky": "city", "sun": Vector3(-40, 122, 0), "sun_c": Color(1, .95, .86), "e": 1.5, "amb": .82, "haze": Color(.66, .72, .78), "fog": .0011, "dust": Color(.56, .53, .49), "music": "battle1"},
 	"desert": {"sky": "desert", "sun": Vector3(-42, -50, 0), "sun_c": Color(1, .92, .78), "e": 1.5, "amb": .85, "haze": Color(.78, .68, .55), "fog": .0016, "dust": Color(.68, .54, .38), "music": "battle2"},
-	"snow": {"sky": "snow", "sun": Vector3(-27, 118, 0), "sun_c": Color(1, .94, .86), "e": 1.45, "amb": .7, "haze": Color(.66, .73, .81), "fog": .0033, "dust": Color(.86, .9, .95), "music": "battle1"},
+	"snow": {"sky": "snow", "sun": Vector3(-27, 118, 0), "sun_c": Color(1, .94, .86), "e": 1.45, "amb": .7, "haze": Color(.66, .73, .81), "fog": .0026, "dust": Color(.86, .9, .95), "music": "battle1"},
 	"orbit": {"sky": "", "sun": Vector3(-44, 25, 0), "sun_c": Color(1, .97, .93), "e": 1.7, "amb": 1.0, "haze": Color(.05, .06, .09), "fog": 0.0, "dust": Color(.5, .5, .52), "music": "orbit"}}
 var sky_mat: ShaderMaterial; var theme := ""; var look: Dictionary; var boxes := []; var rng := RandomNumberGenerator.new(); var env := Environment.new(); var sun := DirectionalLight3D.new(); var clear_r := 34.0
 
@@ -260,7 +260,7 @@ func _wrecks(n: int) -> void:
 			break
 ## 軌道甲板的多層平台
 func _decks() -> void:
-	var top := _smat("hangar", Color(.62, .64, .68), .06, .6, .4); var side := _smat("metal", Color(1.5, 1.6, 1.75), .1, .55, .35); var trim := _smat("metal", Color(2.4, 1.7, .6), .2, .6, .1)
+	var top := _smat("hangar", Color(.62, .64, .68), .06, .6, .4); var side := _smat("metal", Color(1.5, 1.6, 1.75), .1, .55, .35); var trim := _smat("metal", Color(1.7, 1.3, .62), .12, .6, .1)
 	for i in 13:
 		for t in 30:
 			var a := rng.randf() * TAU; var r := rng.randf_range(34, 122); var x := cos(a) * r; var z := sin(a) * r; var w := rng.randf_range(13, 26); var d := rng.randf_range(13, 26)

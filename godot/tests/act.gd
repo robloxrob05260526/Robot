@@ -23,5 +23,5 @@ func _process(_dt: float) -> void:
 	if t0 >= 0 and shots.size() and B.t - t0 >= shots[0]:
 		var n: float = shots.pop_front(); busy = true; B.nums = []; RenderingServer.render_loop_enabled = true
 		for i in 2: await get_tree().process_frame
-		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%05.2f.png" % [A[0], n]); RenderingServer.render_loop_enabled = false; busy = false
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%05.2f.png" % [A[0], n]); print("顯示記憶體 MB：貼圖 %d、網格 %d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576]); RenderingServer.render_loop_enabled = false; busy = false
 	if shots.is_empty() and not busy: get_tree().quit()

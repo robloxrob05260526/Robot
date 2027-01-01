@@ -43,6 +43,6 @@ def sky(n, s): a = Image.open(f"{S}/{s}_puresky.jpg").convert("RGB"); a.crop((0,
 
 
 for n, s in T.items(): scan(n, s); print(n)
-for n in ("hangar", "corrugated", "grass"): bigger(n); print(n)
+for n in ("hangar", "corrugated"): bigger(n); print(n)
 detail()
 for n, s in dict(city="kloofendal_48d_partly_cloudy", desert="kloofendal_38d_partly_cloudy", snow="table_mountain_1").items(): sky(n, s)
